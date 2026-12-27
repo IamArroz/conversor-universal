@@ -1,39 +1,42 @@
 # ECO — película por capítulos, hecha con código
 
-Capítulo 1 · 50 s · 3840×2160 (imagen 2,39:1) · 24 fps · sonido 48 kHz estéreo.
+Vertical 9:16 · 2160×3840 · 120 fps · 50 s por capítulo · sonido 48 kHz estéreo.
 
-**Historia.** Una astronauta sigue desde hace tres días una señal en una luna desértica, con su dron PIX.
-La señal solo repite una palabra: su nombre. Lo que la emite es un astrolabio colosal que despierta al verla.
+**Capítulo 1, «La señal».** Noa sigue desde hace tres días una señal en una luna desértica, con su dron PIX. La señal solo repite una palabra: su nombre. La emite un astrolabio colosal que despierta al verla.
+
+**Capítulo 2, «Al otro lado».** Noa cruza a un océano nocturno de árboles colosales y medusas de luz. Entre las raíces encuentra un traje cubierto de musgo con su nombre. El casco se enciende: dentro está ella.
 
 ## Cómo está hecho
 
 | Pieza | Archivo | Técnica |
 |---|---|---|
-| Mundo (órbita, dunas, astrolabio, energía) | `src/mundo.ispc`, `src/mundo.py` | trazador de rayos propio, vectorizado con ISPC |
-| Personajes | `src/personajes.py` | modelado, rig y luz en Blender / Cycles |
-| Guion técnico: cámaras, actuación, luz | `src/planos.py` | un `def S1…S9(t)` por plano |
-| Composición y acabado | `src/pelicula.py` | profundidad de campo, polvo, rocas, bloom, grano, rótulos |
-| Música y efectos | `src/sonido.py` | síntesis en numpy, sin muestras externas |
+| Mundos | `src/mundo.ispc`, `src/mundo.py` | trazador de rayos propio, vectorizado con ISPC |
+| Noa | `src/humano.py`, `src/humano_bl.py` | humana sintética de MakeHuman (CC0): piel fotográfica, dispersión bajo la piel, córnea, pelo por hebras, unidades de acción facial |
+| Trajes y PIX | `src/personajes2.py` | modelado y materiales en Blender / Cycles |
+| Actuación | `src/actuacion.py`, `src/rig.py` | cinemática inversa, marcha con apoyos fijos, mirada, parpadeo, gestos |
+| Guion técnico | `src/planos1v.py`, `src/planos2.py` | cámaras, luces y acciones, un `def S1…` por plano |
+| 120 fps | `src/inter.cpp`, `src/inter.py` | poses clave + vectores de movimiento + profundidad |
+| Composición | `src/pelicula2.py` | reflejos, polvo, rocas, bloom, grano, rótulos |
+| Sonido | `src/sintesis.py`, `src/sonido*.py` | síntesis física; pasos y gestos sincronizados con la animación |
+
+Cámara, mundo y efectos se calculan en cada uno de los 120 fotogramas por segundo. Los personajes se renderizan en poses clave (8–60 por segundo según la acción) a media resolución y se interpolan.
 
 ## Repetirlo
 
 ```bash
-sudo apt install ispc g++ ffmpeg
-pip install -r requisitos.txt      # Python 3.13
-./hacer.sh          # 4K completo
-./hacer.sh 1920     # versión rápida
+sudo apt install ispc g++ ffmpeg nodejs
+pip install -r requisitos.txt        # Python 3.13
+./hacer.sh planos1v                  # capítulo 1
+./hacer.sh planos2                   # capítulo 2
 ```
 
-En procesadores sin AVX-512: `ISPC_TARGET=avx2-i32x8 ./hacer.sh`. Con 4 núcleos y sin GPU, el 4K completo tarda algo más de una hora.
-
-Resolución: el mundo se dibuja en 4K nativo en los planos generales. En los primeros planos (S3, S4, S5, S7) los personajes se renderizan a media resolución y se amplían, y los fotogramas intermedios de los movimientos lentos se interpolan (tramos `RAPIDO` en `planos.py` = sin interpolar).
-
-Voz: si pones `v1.wav`…`v4.wav` en una carpeta y la indicas con `ECO_VOZ=/ruta`, `sonido.py` las coloca y las filtra como radio.
-
-Vista previa de fotogramas sueltos: `cd src && python pelicula.py foto 200,500,900 hoja.jpg`
+En procesadores sin AVX-512: `ISPC_TARGET=avx2-i32x8`. Con 4 núcleos y sin GPU cada capítulo tarda unas dos horas.
+Vista previa: `cd src && ECO_CAP=planos2 python pelicula2.py foto 700,2400 hoja.jpg --w 540`
 
 ## Siguiente capítulo
 
-1. Copia `planos.py` y cambia la lista `PLANOS` y las funciones `S1…`. Personajes, mundo y acabado se reutilizan tal cual, así que mantienen el mismo aspecto.
-2. Ajusta `SUBS` (subtítulos) en `pelicula.py` y los tiempos de `CUT` en `sonido.py`.
-3. El capítulo 1 termina en el destello blanco: el 2 puede empezar saliendo de él.
+Copia `planos2.py`, cambia `PLANOS`, las funciones `S1…`, `SUBS` y `TITULO`, y lánzalo con `./hacer.sh planos3`. Los personajes y los mundos se reutilizan.
+
+La versión horizontal original del capítulo 1 (16:9, 24 fps) se conserva en `planos.py`, `pelicula.py`, `personajes.py` y `sonido.py`.
+
+Datos humanos: MakeHuman, CC0 1.0 (paquete npm `ara3d-data`).

@@ -7,9 +7,10 @@ f=C.c_float; i=C.c_int
 class P(C.Structure):
     _fields_=[('cam',f*3),('rgt',f*3),('upv',f*3),('fwd',f*3),('tanx',f),('tany',f),('sun',f*3),('sunCol',f*3),('time',f),('hmScale',f),('hmax',f),
      ('fog',f),('dust',f),('ringC',f*3),('ringRot',f),('ringVis',f),('ringA',f*2),('ringOn',f),('portal',f),('beam',f),('shock',f),('exposure',f),
-     ('planetDir',f*3),('planetR',f),('smoke',f*3),('smokeOn',f),('actor',f*4),('actor2',f*4),('W',i),('H',i),('hmN',i),('mode',i),('volSteps',i)]
+     ('planetDir',f*3),('planetR',f),('smoke',f*3),('smokeOn',f),('actor',f*4),('actor2',f*4),('W',i),('H',i),('hmN',i),('mode',i),('volSteps',i),
+     ('trees',f*64),('nTrees',i),('med',f*32),('nMed',i),('rip',f*128),('nRip',i),('gate',f*5),('beacon',f*4),('aurora',f),('tun',f)]
 lib=C.CDLL(D+'/libmundo.so'); fp=C.POINTER(f)
-lib.render_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,i,i]; lib.aa_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,fp,i,i]; lib.aa_rows.restype=i
+lib.render_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,fp,i,i]; lib.aa_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,fp,i,i]; lib.aa_rows.restype=i
 N=4096; CELL=1.0
 def pnoise(rng,n,cells,oct=4,gain=.5):
     out=np.zeros((n,n),np.float32); a=1; tot=0
@@ -56,15 +57,19 @@ def params(W,H,cam,**k):
     """cam: dict pos,tgt,fov(horizontal,grados),roll"""
     p=P(); fw,r,u=cam_basis(cam['pos'],cam['tgt'],cam.get('roll',0)); setv(p.cam,cam['pos']); setv(p.fwd,fw); setv(p.rgt,r); setv(p.upv,u)
     p.tanx=np.tan(np.radians(cam['fov'])/2); p.tany=p.tanx*H/W; p.W,p.H=W,H; p.hmN=N; p.hmScale=CELL; p.hmax=float(HM.max())+.5
-    d=dict(sun=nrm([-.80,.56,.205]),sunCol=(5.6,2.95,1.28),time=0,fog=.00042,dust=1,ringC=(0,0,0),ringRot=0,ringVis=0,ringA=(.42,.65),ringOn=0,portal=0,beam=0,shock=-1,exposure=1,planetDir=nrm([.42,.86,.36]),planetR=.24,smoke=(0,0,0),smokeOn=0,actor=(0,0,0,0),actor2=(0,0,0,0),mode=0,volSteps=10); d.update(k)
+    d=dict(sun=nrm([-.80,.56,.205]),sunCol=(5.6,2.95,1.28),time=0,fog=.00042,dust=1,ringC=(0,0,0),ringRot=0,ringVis=0,ringA=(.42,.65),ringOn=0,portal=0,beam=0,shock=-1,exposure=1,planetDir=nrm([.42,.86,.36]),planetR=.24,smoke=(0,0,0),smokeOn=0,actor=(0,0,0,0),actor2=(0,0,0,0),mode=0,volSteps=10,gate=(0,0,0,1,0),beacon=(0,0,0,0),aurora=1,tun=0)
+    for a,n in(('trees','nTrees'),('med','nMed'),('rip','nRip')):   # listas de tuplas de 4
+        if a in k: L=k.pop(a)[:(32 if a=='rip' else 16 if a=='trees' else 8)]; k[a]=[q for t in L for q in t]; k[n]=len(L)
+    d.update(k)
     for a,v in d.items():
         if hasattr(getattr(p,a),'__len__'): setv(getattr(p,a),v)
         else: setattr(p,a,v)
     return p
-def render(p,threads=4,aa=True):
-    W,H=p.W,p.H; rgb=np.empty((H,W,3),np.float32); dep=np.empty((H,W),np.float32); a=rgb.ctypes.data_as(fp); d=dep.ctypes.data_as(fp); b=16
+def render(p,threads=4,aa=True,aux=None):
+    """aux: matriz (H,W,3) opcional que recibe (fresnel, pendiente x, pendiente y) del agua"""
+    W,H=p.W,p.H; ax=aux.ctypes.data_as(fp) if aux is not None else None; rgb=np.empty((H,W,3),np.float32); dep=np.empty((H,W),np.float32); a=rgb.ctypes.data_as(fp); d=dep.ctypes.data_as(fp); b=16
     rows=[(y,min(y+b,H)) for y in range(0,H,b)]
-    def go(q): lib.render_rows(C.byref(p),_h,_a,a,d,*q)
+    def go(q): lib.render_rows(C.byref(p),_h,_a,a,d,ax,*q)
     if threads>1:
         with ThreadPoolExecutor(threads) as ex: list(ex.map(go,rows))
     else: [go(q) for q in rows]
@@ -85,7 +90,7 @@ class Post(C.Structure):
 lib.post_rows.argtypes=[C.POINTER(Post),fp,fp,fp,C.POINTER(C.c_uint8),i,i]
 def acabado(hdr,seed,threads=1,bloom=.10,streak=.5,vig=.42,ca=.0007,grain=.030,sat=1.06,contrast=.28,fade=1,white=0,tint=(1,1,1),lift=(.000,.010,.020),thr=2.2,streakTint=(.30,.62,1.25)):
     """Optica + revelado. hdr float32 RGB -> uint8 BGR"""
-    H,W=hdr.shape[:2]; s=W//960; bW,bH=W//s,H//s; q=np.minimum(cv2.resize(hdr,(bW,bH),interpolation=cv2.INTER_AREA),40)
+    H,W=hdr.shape[:2]; s=max(1,(W if W>=H else H)//960); bW,bH=W//s,H//s; q=np.minimum(cv2.resize(hdr,(bW,bH),interpolation=cv2.INTER_AREA),40)
     b=np.zeros_like(q); tot=0; im=q
     for k,w in enumerate((.9,1.,1.,.9,.75,.5)):
         im=cv2.GaussianBlur(im,(0,0),2.2); b+=w*cv2.resize(im,(bW,bH),interpolation=cv2.INTER_LINEAR if k else cv2.INTER_NEAREST); tot+=w
