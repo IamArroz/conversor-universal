@@ -8,7 +8,8 @@ class P(C.Structure):
     _fields_=[('cam',f*3),('rgt',f*3),('upv',f*3),('fwd',f*3),('tanx',f),('tany',f),('sun',f*3),('sunCol',f*3),('time',f),('hmScale',f),('hmax',f),
      ('fog',f),('dust',f),('ringC',f*3),('ringRot',f),('ringVis',f),('ringA',f*2),('ringOn',f),('portal',f),('beam',f),('shock',f),('exposure',f),
      ('planetDir',f*3),('planetR',f),('smoke',f*3),('smokeOn',f),('actor',f*4),('actor2',f*4),('W',i),('H',i),('hmN',i),('mode',i),('volSteps',i),
-     ('trees',f*64),('nTrees',i),('med',f*32),('nMed',i),('rip',f*128),('nRip',i),('gate',f*5),('beacon',f*4),('aurora',f),('tun',f)]
+     ('trees',f*64),('nTrees',i),('med',f*32),('nMed',i),('rip',f*128),('nRip',i),('gate',f*5),('beacon',f*4),('aurora',f),('tun',f),
+     ('smU',f*6),('smV',f*6),('smS',f*6),('smC',f*6),('smH',f*2),('smK',f*2),('nSm',i),('smN',i),('aoC',f*2),('aoH',f),('aoN',i),('smD0',C.POINTER(f)),('smD1',C.POINTER(f)),('aoD',C.POINTER(f))]
 lib=C.CDLL(D+'/libmundo.so'); fp=C.POINTER(f)
 lib.render_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,fp,i,i]; lib.aa_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,fp,i,i]; lib.aa_rows.restype=i
 N=4096; CELL=1.0

@@ -16,6 +16,7 @@ Vertical 9:16 · 2160×3840 · 120 fps · 50 s por capítulo · sonido 48 kHz es
 | Actuación | `src/actuacion.py`, `src/rig.py` | cinemática inversa, marcha con apoyos fijos, mirada, parpadeo, gestos |
 | Guion técnico | `src/planos1v.py`, `src/planos2.py` | cámaras, luces y acciones, un `def S1…` por plano |
 | 120 fps | `src/inter.cpp`, `src/inter.py` | poses clave + vectores de movimiento + profundidad |
+| Sombras | `src/sombra.py`, `src/sombra.cpp` | la malla posada se proyecta desde el sol y desde el astrolabio en cada fotograma; penumbra según la distancia y oclusión de contacto en arena y agua |
 | Composición | `src/pelicula2.py` | reflejos, polvo, rocas, bloom, grano, rótulos |
 | Sonido | `src/sintesis.py`, `src/sonido*.py` | síntesis física; pasos y gestos sincronizados con la animación |
 

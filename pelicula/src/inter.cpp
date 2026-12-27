@@ -11,12 +11,28 @@ struct Campo{ vector<f> dx,dy,z; };
 static void lanza(const f*V,const f*Z,const f*A,int W,int H,Campo&C){ // V: desplazamiento (dx,dy) hasta el instante pedido
   size_t N=(size_t)W*H; C.dx.assign(N,0);C.dy.assign(N,0);C.z.assign(N,1e9f);
   for(int y=0;y<H;y++)for(int x=0;x<W;x++){ size_t k=(size_t)y*W+x; if(A[4*k+3]<.02f) continue; f tx=x+V[2*k],ty=y+V[2*k+1]; int X=(int)floorf(tx),Y=(int)floorf(ty); for(int j=0;j<2;j++)for(int i=0;i<2;i++){ int xx=X+i,yy=Y+j; if(xx<0||yy<0||xx>=W||yy>=H) continue; size_t q=(size_t)yy*W+xx; if(Z[k]<C.z[q]*.997f){ C.z[q]=Z[k]; C.dx[q]=V[2*k]; C.dy[q]=V[2*k+1]; } } }
+  for(int it=0;it<3;it++){ vector<f> z=C.z,dx=C.dx,dy=C.dy; for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){ size_t q=(size_t)y*W+x; int nc=0,nl=0,nv=0; f ax=0,ay=0,az=0,bx=0,by=0,bz=0; bool va=z[q]<1e8f; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ if(!i&&!j) continue; size_t p=q+j*W+i; if(z[p]>1e8f){ nv++; continue; } if(!va||z[p]<z[q]*.965f){ nc++; ax+=dx[p]; ay+=dy[p]; az+=z[p]; } else if(z[p]>z[q]*1.036f){ nl++; bx+=dx[p]; by+=dy[p]; bz+=z[p]; } }
+      if(nc>=5){ C.dx[q]=ax/nc; C.dy[q]=ay/nc; C.z[q]=az/nc; } else if(va&&nl>=6){ C.dx[q]=bx/nl; C.dy[q]=by/nl; C.z[q]=bz/nl; } } }
   for(int it=0;it<2;it++){ vector<f> z=C.z; for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){ size_t q=(size_t)y*W+x; if(z[q]<1e8f) continue; int n=0; f sx=0,sy=0,sz=0; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ size_t p=q+j*W+i; if(z[p]<1e8f){ n++; sx+=C.dx[p]; sy+=C.dy[p]; sz+=z[p]; } } if(n>=4){ C.dx[q]=sx/n; C.dy[q]=sy/n; C.z[q]=sz/n; } } } }
-extern "C" void interpola(const f*A,const f*VA,const f*ZA,const f*B,const f*VB,const f*ZB,int W,int H,f al,f*O){
+// En las fronteras entre superficies, el vector y la profundidad salen promediados ("pixeles voladores").
+// A cada pixel frontera se le asigna el movimiento del vecino limpio de color mas parecido.
+extern "C" void limpia(const f*A,f*V,f*Z,int W,int H){
+  size_t N=(size_t)W*H; vector<char> e(N,0); vector<f> V0(V,V+4*N),Z0(Z,Z+N);
+  for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){ size_t k=(size_t)y*W+x; if(A[4*k+3]<.5f) continue; f a=1e9f,b=0; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ size_t q=k+j*W+i; if(A[4*q+3]<.5f) continue; a=std::min(a,Z0[q]); b=std::max(b,Z0[q]); } if(b-a>.03f*a+.008f) e[k]=1; }
+  for(int y=0;y<H;y++)for(int x=0;x<W;x++){ size_t k=(size_t)y*W+x; if(!e[k]) continue; f m=1e9f; size_t g=k; for(int j=-4;j<=4;j++)for(int i=-4;i<=4;i++){ int X=x+i,Y=y+j; if(X<0||Y<0||X>=W||Y>=H) continue; size_t q=(size_t)Y*W+X; if(e[q]||A[4*q+3]<.5f) continue; f d=0; for(int c=0;c<3;c++){ f u=sqrtf(A[4*k+c])-sqrtf(A[4*q+c]); d+=u*u; } d+=.0016f*(i*i+j*j); if(d<m){ m=d; g=q; } } if(g!=k){ for(int c=0;c<4;c++) V[4*k+c]=V0[4*g+c]; Z[k]=Z0[g]; } } }
+extern "C" void interpola(const f*A,const f*VA,const f*ZA,const f*B,const f*VB,const f*ZB,int W,int H,f al,f*O,const f*FA,const f*FB){ // FA, FB: desplazamiento completo hasta la otra clave
   Campo a,b; lanza(VA,ZA,A,W,H,a); lanza(VB,ZB,B,W,H,b);
   for(int y=0;y<H;y++)for(int x=0;x<W;x++){ size_t q=(size_t)y*W+x; bool va=a.z[q]<1e8f,vb=b.z[q]<1e8f; f*o=O+4*q; o[0]=o[1]=o[2]=o[3]=0; if(!va&&!vb) continue; f ca[4],cb[4]; if(va) muestra(A,W,H,x-a.dx[q],y-a.dy[q],ca); if(vb) muestra(B,W,H,x-b.dx[q],y-b.dy[q],cb);
     // si el punto de origen pertenece a otra superficie (estaba tapado), esa muestra no vale
     if(va&&vb){ auto ocl=[&](const f*Z,const Campo&c){ int X=(int)lroundf(x-c.dx[q]),Y=(int)lroundf(y-c.dy[q]); if(X<0||Y<0||X>=W||Y>=H) return true; return fabsf(Z[(size_t)Y*W+X]-c.z[q])>.05f*c.z[q]; }; bool oa=ocl(ZA,a),ob=ocl(ZB,b); if(oa&&!ob){ for(int c=0;c<4;c++) o[c]=cb[c]; continue; } if(ob&&!oa){ for(int c=0;c<4;c++) o[c]=ca[c]; continue; } }
     if(va&&vb){ f d=a.z[q]-b.z[q],m=.03f*std::min(a.z[q],b.z[q])+.01f; f w=al; if(d>m) w=1; else if(d<-m) w=0; for(int c=0;c<4;c++) o[c]=ca[c]*(1-w)+cb[c]*w; }
-    else { const f*c0=va?ca:cb; f w=va?1-al:al; f k=std::min(1.f,w*4.f+.15f); // aparece/desaparece en el borde: se desvanece solo al final
-      for(int c=0;c<4;c++) o[c]=c0[c]*k; } } }
+    else { // solo visible en una clave: en la otra tenia que estar tapado. Si alli hay vacio, es un pixel espurio
+      const f*M=va?B:A,*D=va?FA:FB; const Campo&c=va?a:b; int U=(int)lroundf(x-c.dx[q]),R=(int)lroundf(y-c.dy[q]);
+      if(D&&U>=0&&R>=0&&U<W&&R<H){ size_t k=2*((size_t)R*W+U); int X=(int)lroundf(U+D[k]),Y=(int)lroundf(R+D[k+1]),r=3; f e=va?(1-al)/std::max(al,.02f):al/std::max(1-al,.02f); // posicion del punto en la otra clave
+        if(e<=1){ X=(int)lroundf(x+c.dx[q]*e); Y=(int)lroundf(y+c.dy[q]*e); r=2+(int)(.10f*e*hypotf(c.dx[q],c.dy[q])); r=std::min(r,8); }
+        if(X>=r&&Y>=r&&X<W-r&&Y<H-r){ f m=0; for(int j=-r;j<=r;j++)for(int i=-r;i<=r;i++) m=std::max(m,M[4*((size_t)(Y+j)*W+X+i)+3]); if(m<.15f) continue; } }
+      const f*c0=va?ca:cb; for(int c=0;c<4;c++) o[c]=c0[c]; } }
+  // huecos interiores sin dato en A ni en B (franjas recien destapadas): se rellenan con sus vecinos
+  for(int it=0;it<4;it++){ vector<f> P(O,O+(size_t)W*H*4); for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){ size_t q=(size_t)y*W+x; if(P[4*q+3]>.6f) continue; int n=0; f c[4]={0,0,0,0}; for(int v=-1;v<=1;v++)for(int u=-1;u<=1;u++){ size_t p=q+v*W+u; if(P[4*p+3]>.85f){ n++; for(int k=0;k<4;k++) c[k]+=P[4*p+k]; } } if(n>=5) for(int k=0;k<4;k++) O[4*q+k]=c[k]/n; } }
+}
+

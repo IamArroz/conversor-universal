@@ -5,7 +5,7 @@
 import sys, json, os, subprocess, glob, time
 import importlib
 CAP=os.environ.get('ECO_CAP','planos2'); PL=importlib.import_module(CAP); globals().update({k:v for k,v in vars(PL).items() if not k.startswith('_')})
-import pelicula as P1
+import pelicula as P1, sombra as SB
 from pelicula import disco, gauss, bokeh, pega, texto
 dims=lambda W:(W,int(round(W*16/9/2))*2)   # vertical
 from inter import instante
@@ -138,7 +138,7 @@ def fotograma(fr,W,barras=True):
     n,t=en(fr); s=FN[n](t); _,H=dims(W); post=dict(s.get('post',{}))
     if 'titulo' in s: D_=DUR[n]; bl_=s.get('blanco',False); hdr=titulo(t,W,H,bl_); post=dict(fade=1-sm(D_-.38,D_-.04,t),bloom=.16,streak=.9,vig=.15,thr=1.3,grain=.018,streakTint=tuple(np.array(TITULO[1])))
     else:
-        w=dict(s['world']); mar=w.get('mode',0)==2; bl=s.get('desenfoque',0); r=4 if bl>=14 else 2 if bl>=5 else 1; p=params(W//r,H//r,s['cam'],**w); ax=np.zeros((p.H,p.W,3),np.float32) if s.get('refl') else None; hdr,dep=render(p,NT,aux=ax); np.nan_to_num(hdr,copy=False,nan=0,posinf=60,neginf=0)
+        w=dict(s['world']); mar=w.get('mode',0)==2; bl=s.get('desenfoque',0); r=4 if bl>=14 else 2 if bl>=5 else 1; p=params(W//r,H//r,s['cam'],**w); (SB.pon(p,s) if r<4 else None); ax=np.zeros((p.H,p.W,3),np.float32) if s.get('refl') else None; hdr,dep=render(p,NT,aux=ax); np.nan_to_num(hdr,copy=False,nan=0,posinf=60,neginf=0)
         if ax is not None:
             q=personaje(n,t,W,'r')
             if q is not None:

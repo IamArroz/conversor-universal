@@ -334,6 +334,28 @@ def construye():
         else: m.update(ojoM=g.ojoM.name,iriM=g.iriM.name)
         meta[n]=m
     t=bpy.data.texts.new('meta'); t.write(json.dumps(meta)); os.makedirs(os.path.dirname(CACHE),exist_ok=True); bpy.ops.wm.save_as_mainfile(filepath=CACHE,compress=False); print('CACHE',len(bpy.data.objects),'objetos')
+def mallas(sal): # malla simplificada de cada personaje para proyectar sus sombras
+    bpy.ops.wm.open_mainfile(filepath=CACHE); meta=json.loads(bpy.data.texts['meta'].as_string()); O=bpy.data.objects; Z={}
+    for k,m in meta.items():
+        J=RG.PIX if k=='pix' else RG.AST; ns=list(J); inv={v:q for q,v in m['j'].items()}; w0={}
+        for n,(pa,l) in J.items(): w0[n]=(w0[pa] if pa else np.zeros(3))+np.asarray(l,float)
+        VV,TT,JJ,WW,b=[],[],[],[],0
+        for on in m['obs']:
+            if on not in O or on in m['musgo'] or O[on].type!='MESH': continue
+            o=O[on]; me=o.data; sk=any(q.type=='ARMATURE' for q in o.modifiers)
+            if not sk and not on.startswith('p_'): continue   # rostro, pelo, ojos: van dentro del casco
+            me.calc_loop_triangles(); n=len(me.vertices); v=np.empty(n*3,np.float32); me.vertices.foreach_get('co',v); v=v.reshape(-1,3); M=np.array(o.matrix_local if not sk else o.matrix_world); v=v@M[:3,:3].T+M[:3,3]; t=np.empty(len(me.loop_triangles)*3,np.int32); me.loop_triangles.foreach_get('vertices',t); t=t.reshape(-1,3)
+            _,ix,iv=np.unique(np.round(v/.0045).astype(np.int64),axis=0,return_index=True,return_inverse=True); iv=iv.reshape(-1); t=iv[t]; t=t[(t[:,0]!=t[:,1])&(t[:,1]!=t[:,2])&(t[:,0]!=t[:,2])]; t=np.unique(t,axis=0); q=len(ix); j=np.zeros((q,3),np.int32); w=np.zeros((q,3),np.float32); vv=np.zeros((q,3,3),np.float32)
+            if sk:
+                g=[ns.index(x.name) for x in o.vertex_groups]
+                for a,i0 in enumerate(ix):
+                    e=sorted(((x.weight,g[x.group]) for x in me.vertices[int(i0)].groups),reverse=True)[:3]; s=sum(x[0] for x in e) or 1
+                    for c,(p,h) in enumerate(e): j[a,c]=h; w[a,c]=p/s; vv[a,c]=v[i0]-w0[ns[h]]
+            else: j[:,0]=ns.index(inv[o.parent.name]); w[:,0]=1; vv[:,0]=v[ix]
+            VV.append(vv); TT.append(t+b); JJ.append(j); WW.append(w); b+=q
+        for a,d in(('v',np.concatenate(VV)),('t',np.concatenate(TT).astype(np.int32)),('j',np.concatenate(JJ)),('w',np.concatenate(WW)),('n',np.array(ns))): Z[f'{k}_{a}']=d
+        print('SOMBRA',k,b,'vertices',len(Z[k+'_t']),'triangulos',flush=True)
+    np.savez(sal,**Z)
 class Ref: pass
 def abre_cache(quiero):
     if not os.path.exists(CACHE): construye()
@@ -401,4 +423,4 @@ def main(jf):
             for o in g.obs:
                 if o.name not in mus: o.hide_render=h
         r.filepath=f['out']; bpy.ops.render.render(write_still=True)
-if __name__=='__main__': construye() if sys.argv[-1]=='construye' else main(sys.argv[-1])
+if __name__=='__main__': construye() if sys.argv[-1]=='construye' else mallas(os.path.dirname(CACHE)+'/sombra.npz') if sys.argv[-1]=='mallas' else main(sys.argv[-1])

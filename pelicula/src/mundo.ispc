@@ -30,6 +30,10 @@ struct Params {
   float gate[5];                     // aro de luz: x,y,z,R,intensidad
   float beacon[4];                   // baliza ambar: x,y,z,intensidad
   float aurora; float tun;           // intensidad de aurora; avance del tunel 0..1
+  // --- sombras reales de los personajes (sombra.py): 0 = sol, 1 = astrolabio
+  float smU[6], smV[6], smS[6], smC[6], smH[2], smK[2]; int nSm, smN;
+  float aoC[2], aoH; int aoN;        // oclusion de contacto en planta
+  const uniform float * uniform smD0; const uniform float * uniform smD1; const uniform float * uniform aoD;
 };
 
 static inline float sat(float x){ return clamp(x,0.f,1.f); }
@@ -214,6 +218,28 @@ static inline float sunShadow(const uniform Params &P,const uniform float hm[],v
       v3 o=p-V(ax,ay,az); float a=s.x*s.x+s.y*s.y; float tt=-(o.x*s.x+o.y*s.y)/a; if(tt>0){ float z=o.z+s.z*tt; float ex=o.x+s.x*tt,ey=o.y+s.y*tt; float dd=sqrt(ex*ex+ey*ey); float lo=(ah>0)?0.f:(hh-.25f); float vz=max(max(lo+.1f-z,z-hh+.1f),0.f); dd=sqrt(dd*dd+vz*vz); r*=sst(rad*.72f,rad*1.12f+tt*.012f,dd); } } }
   return r; }
 
+// --- sombras de los personajes: piramide (cobertura, cobertura*profundidad) vista desde la luz
+static inline void smTex(const uniform float * uniform D,uniform int N,int l,float u,float v,float &m,float &z){
+  int n=N>>l; int off=(4*(N*N-n*n))/3; float x=clamp(u*n-.5f,0.f,n-1.001f),y=clamp(v*n-.5f,0.f,n-1.001f); int ix=(int)x,iy=(int)y; x-=ix; y-=iy; int k=2*(off+iy*n+ix);
+  #pragma ignore warning(perf)
+  m=mixf(mixf(D[k],D[k+2],x),mixf(D[k+2*n],D[k+2*n+2],x),y);
+  #pragma ignore warning(perf)
+  z=mixf(mixf(D[k+1],D[k+3],x),mixf(D[k+2*n+1],D[k+2*n+3],x),y); }
+static inline void smLod(const uniform float * uniform D,uniform int N,float lod,float u,float v,float &m,float &z){ lod=clamp(lod,0.f,6.99f); int l=(int)lod; float f=lod-l; float m1,z1; smTex(D,N,l,u,v,m,z); smTex(D,N,l+1,u,v,m1,z1); m=mixf(m,m1,f); z=mixf(z,z1,f); }
+static inline float sombraP(const uniform Params &P,uniform int i,v3 p){
+  if(i>=P.nSm) return 0.f; const uniform float * uniform D=i==0?P.smD0:P.smD1; v3 d=p-V(P.smC[3*i],P.smC[3*i+1],P.smC[3*i+2]); uniform float H=P.smH[i];
+  float u=.5f+.5f*(d.x*P.smU[3*i]+d.y*P.smU[3*i+1]+d.z*P.smU[3*i+2])/H,v=.5f+.5f*(d.x*P.smV[3*i]+d.y*P.smV[3*i+1]+d.z*P.smV[3*i+2])/H,z=d.x*P.smS[3*i]+d.y*P.smS[3*i+1]+d.z*P.smS[3*i+2]; float o=0;
+  if(u>0&&u<1&&v>0&&v<1){ uniform float q=P.smK[i]*P.smN/(2*H)/.62f; float m,a; smLod(D,P.smN,log(max(q*max(-z,.05f),1.f))*1.4427f+1.f,u,v,m,a);
+    if(m>.0004f){ float t=max(a/m-z,0.f); smLod(D,P.smN,log(max(q*t,1.f))*1.4427f,u,v,m,a); if(m>.0004f) o=m*sst(.0f,.035f,a/m-z); } 
+    o*=sst(0.f,.03f,min(min(u,1-u),min(v,1-v))); }
+  return o; }
+static inline float contactoP(const uniform Params &P,v3 p){ // 1 = libre
+  if(P.aoN<=0) return 1.f; float u=.5f+.5f*(p.x-P.aoC[0])/P.aoH,v=.5f+.5f*(p.y-P.aoC[1])/P.aoH; float o=1; uniform int n=P.aoN;
+  if(u>0&&u<1&&v>0&&v<1){ float x=clamp(u*n-.5f,0.f,n-1.001f),y=clamp(v*n-.5f,0.f,n-1.001f); int ix=(int)x,iy=(int)y; x-=ix; y-=iy; int k=iy*n+ix;
+    #pragma ignore warning(perf)
+    o=mixf(mixf(P.aoD[k],P.aoD[k+1],x),mixf(P.aoD[k+n],P.aoD[k+n+1],x),y); }
+  return o; }
+
 static inline float glowLine(v3 ro,v3 rd,float tmax,v3 c,float &tc){ // distancia minima rayo-eje vertical (z>c.z)
   float a=rd.x*rd.x+rd.y*rd.y; tc=-((ro.x-c.x)*rd.x+(ro.y-c.y)*rd.y)/max(a,1e-5f); tc=clamp(tc,0.f,tmax); v3 p=ro+rd*tc-c; float d=sqrt(p.x*p.x+p.y*p.y); if(p.z<0) d=len3(p); return d; }
 
@@ -271,17 +297,17 @@ static v3 desierto(const uniform Params &P,const uniform float hm[],const unifor
     { float k=sst(9.f,2.f,fp); float e=1.3f; float a0=fbm2(p.x*.21f,p.y*.21f,3); gx+=(fbm2(p.x*.21f+.21f*e,p.y*.21f,3)-a0)*.16f*k; gy+=(fbm2(p.x*.21f,p.y*.21f+.21f*e,3)-a0)*.16f*k; }
     { float k=sst(.03f,.008f,fp); if(k>0){ gx+=(vn2(p.x*60.f,p.y*60.f)-.5f)*.22f*k; gy+=(vn2(p.x*60.f+31.f,p.y*60.f)-.5f)*.22f*k; } }
     v3 n=nrm(V(-gx,-gy,1)); v3 ng=nrm(V(-hg.y,-hg.z,1));
-    float sh=sunShadow(P,hm,p+ng*.25f,46,true); float a=hBil(ao,P.hmN,is,p.x,p.y);
+    float sh=sunShadow(P,hm,p+ng*.25f,46,true); float a=hBil(ao,P.hmN,is,p.x,p.y); float cp=contactoP(P,p); sh*=1-sombraP(P,0,p); a*=cp;
     float nl=max(dot3(n,sun),0.f)*sst(-.02f,.10f,dot3(ng,sun));
     float var=fbm2(p.x*.012f,p.y*.02f,4); v3 alb=mix3(V(.56f,.315f,.165f),V(.70f,.45f,.265f),sst(.3f,.7f,var)); alb=mix3(alb,V(.40f,.20f,.11f),sst(.42f,.7f,sl)*.35f);
     float gr=vn2(p.x*85.f,p.y*85.f); alb=alb*(1.f+(gr-.5f)*.34f*sst(.02f,.004f,fp));
-    v3 amb=(skyBase(P,nrm(V(n.x*.8f,n.y*.8f,1.f)))*1.9f+V(.05f,.085f,.15f)*1.3f+skyBase(P,nrm(V(n.x,n.y,.12f)))*.75f)*(.35f+.65f*a)+V(.36f,.17f,.075f)*((1-a)*.5f+.10f);
+    v3 amb=(skyBase(P,nrm(V(n.x*.8f,n.y*.8f,1.f)))*1.9f+V(.05f,.085f,.15f)*1.3f+skyBase(P,nrm(V(n.x,n.y,.12f)))*.75f)*(.35f+.65f*a)+V(.36f,.17f,.075f)*((1-a)*.5f+.10f); amb=amb*cp;
     // retrodispersion + translucidez del borde
     float bk=pow(max(dot3(rd,sun),0.f),6.f); col=alb*(sc*(nl*sh*(1.f+.5f*bk))+amb); 
     // destellos de cuarzo
     v3 hv=nrm(sun-rd); float gs=pow(max(dot3(n,hv),0.f),16.f); float g0=h2i((int)floor(p.x*70.f),(int)floor(p.y*70.f)); col+=sc*(sh*(gs*.06f+(g0>.996f?1.f:0.f)*sst(.03f,.008f,fp)*1.6f*max(nl,.1f)));
     // luz azul del portal
-    if(glowAll>.001f){ v3 L=RC-p; float d2=dot3(L,L); L=L*rsqrt(d2); float at=RR*RR/(d2+RR*RR*.12f); col+=alb*BL*(glowAll*2.1f*at*(max(dot3(n,L),0.f)*.8f+.12f)*(.4f+.6f*a)); 
+    if(glowAll>.001f){ v3 L=RC-p; float d2=dot3(L,L); L=L*rsqrt(d2); float at=RR*RR/(d2+RR*RR*.12f); float sp=1-.90f*sombraP(P,1,p); at*=sp; col+=alb*BL*(glowAll*2.1f*at*(max(dot3(n,L),0.f)*.8f+.12f)*(.4f+.6f*a)); 
       // reflejo rasante
       v3 h2=nrm(L-rd); col+=BL*(glowAll*.25f*at*pow(max(dot3(n,h2),0.f),24.f)); }
   }
@@ -461,6 +487,7 @@ static v3 oceano(const uniform Params &P,v3 ro,v3 rd,float &outT,v3 &aux){
   for(uniform int i=0;i<P.nTrees;i++){ uniform float s=P.trees[i*4+2]; float x=p.x-P.trees[i*4],y=p.y-P.trees[i*4+1]; float d=max(sqrt(x*x+y*y)-8.1f*s,0.f); E+=tono(P.trees[i*4+3])*(.16f*exp(-d*.55f)*(.55f+.45f*sin(d*2.2f-P.time*1.5f+nz*5.f))+.035f*exp(-d*.06f)); }
   v3 n=nrm(V(-gx,-gy,1)); v3 rr=rd-n*(2*dot3(rd,n)); if(rr.z<.004f){ rr.z=.004f; rr=nrm(rr); } float c0=max(-dot3(rd,n),0.f); float F=.045f+.955f*pow(1-c0,3.6f); float t2; v3 rf=escena2(P,p+V(0,0,.01f),rr,5000.f,true,false,t2);
   float bt=fbm2(p.x*.9f,p.y*.9f,4); float cau=pow(1-abs(2*fbm2(p.x*1.4f+P.time*.12f,p.y*1.4f-P.time*.09f,3)-1.f),6.f); v3 un=mix3(V(.0030f,.012f,.018f),V(.010f,.026f,.030f),bt)+V(.010f,.030f,.034f)*(cau*exp(-tw*.05f));
+  { float cp=contactoP(P,p); E=E*(.06f+.94f*cp*cp); un=un*cp; }   // los cuerpos tapan el brillo del agua
   c=un*(1-F)+rf*F+E; float f=1-exp(-tw*.0019f); c=mix3(c,cielo2base(P,nrm(V(rd.x,rd.y,.05f)))*1.15f+V(.004f,.014f,.018f),f); 
   aux=V(F*(1-f),gx,gy); return c+delante; }
 
