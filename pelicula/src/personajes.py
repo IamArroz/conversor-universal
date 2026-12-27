@@ -34,7 +34,7 @@ class Rig:
             for p in o.data.polygons: p.use_smooth=True
         return o
     def sph(s,p,m,loc,sc,rot=(0,0,0),seg=48):
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=seg,ring_count=seg//2,radius=1); o=bpy.context.object; o.scale=sc; return s._fin(o,p,m,loc,rot,0)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=seg,ring_count=seg//2,radius=1); o=bpy.context.object; o.scale=sc; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); return s._fin(o,p,m,loc,rot,0)
     def box(s,p,m,loc,sc,rot=(0,0,0),bev=.02,sub=0):
         bpy.ops.mesh.primitive_cube_add(size=1); o=bpy.context.object; o.scale=sc; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); return s._fin(o,p,m,loc,rot,sub,True,bev)
     def cyl(s,p,m,loc,r,h,rot=(0,0,0),bev=.006,seg=48):
@@ -83,6 +83,10 @@ def astronauta():
     g.tor('pelvis',osc,(0,0,.085),.176,.021,sc=(1.05,.88,1)); g.box('pelvis',met,(0,.165,.085),(.07,.03,.05),bev=.008)
     for x in(-.125,.125): g.box('pelvis',osc,(x,.135,.075),(.075,.055,.085),rot=(0,0,-x*3.2),bev=.014)
     g.box('pelvis',osc,(.195,0,-.01),(.06,.12,.15),bev=.02)
+    # faldon de proteccion: placas colgadas del cinturon
+    g.perfil('pelvis',osc,[(-.215,.196),(-.12,.194),(.0,.190),(.075,.184)],sx=1.10,sy=.93,folds=.02,seed=21)
+    g.box('pelvis',duro,(0,-.186,-.060),(.200,.036,.235),rot=(R(-5),0,0),bev=.022); g.box('pelvis',nar,(0,-.206,-.135),(.120,.012,.018),rot=(R(-5),0,0),bev=.004)
+    for x in(-1,1): g.box('pelvis',duro,(x*.158,-.118,-.066),(.105,.034,.215),rot=(R(-3),0,x*R(48)),bev=.020); g.box('pelvis',duro,(x*.205,.02,-.075),(.034,.135,.190),rot=(0,x*R(-5),0),bev=.018)
     # peto rigido
     g.perfil('pecho',duro,[(-.13,.155),(-.09,.198),(.05,.222),(.17,.212),(.25,.165),(.285,.125)],sx=1.10,sy=.82,seg=64)
     g.box('pecho',duro,(0,.158,.045),(.20,.07,.15),bev=.024); g.box('pecho',osc,(0,.193,.062),(.155,.018,.075),bev=.007); g.box('pecho',nar,(.0,.196,-.008),(.155,.012,.014),bev=.004)

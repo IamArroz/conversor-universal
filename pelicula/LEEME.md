@@ -24,6 +24,12 @@ pip install -r requisitos.txt      # Python 3.13
 ./hacer.sh 1920     # versión rápida
 ```
 
+En procesadores sin AVX-512: `ISPC_TARGET=avx2-i32x8 ./hacer.sh`. Con 4 núcleos y sin GPU, el 4K completo tarda algo más de una hora.
+
+Resolución: el mundo se dibuja en 4K nativo en los planos generales. En los primeros planos (S3, S4, S5, S7) los personajes se renderizan a media resolución y se amplían, y los fotogramas intermedios de los movimientos lentos se interpolan (tramos `RAPIDO` en `planos.py` = sin interpolar).
+
+Voz: si pones `v1.wav`…`v4.wav` en una carpeta y la indicas con `ECO_VOZ=/ruta`, `sonido.py` las coloca y las filtra como radio.
+
 Vista previa de fotogramas sueltos: `cd src && python pelicula.py foto 200,500,900 hoja.jpg`
 
 ## Siguiente capítulo

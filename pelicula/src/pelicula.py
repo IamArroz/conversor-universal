@@ -17,23 +17,26 @@ def fexr(W,fr): return f'{OUT}/pers{W}/{fr:04d}.exr'
 def mundo_para_luz(s): return {k:v for k,v in s['world'].items() if k not in('actor','actor2','volSteps','shock')}
 def trabajos():
     W=arg('--w',3840); paso=arg('--paso',1); spp=arg('--spp',16); os.makedirs(f'{OUT}/pers{W}',exist_ok=True); os.makedirs(f'{OUT}/hdri',exist_ok=True); os.makedirs(f'{OUT}/jobs{W}',exist_ok=True)
-    for q in glob.glob(f'{OUT}/jobs{W}/*.json'): os.remove(q)
-    solo=arg('--planos',''); 
+    solo=arg('--planos','')
+    for q in glob.glob(f'{OUT}/jobs{W}/*.json'):
+        if not solo or os.path.basename(q)[:2] in solo.split(','): os.remove(q)
     for n,d in PLANOS:
         if n in('S1','S9') or (solo and n not in solo.split(',')): continue
         RW,RH=dims(W//2 if n in FINO else W); F=[]; st=None
         s0=FN[n](d/FPS*.55); est=f'{OUT}/hdri/{n}.hdr'
         if s0.get('hd')!='pf': c=s0.get('centro'); c=np.array(c if c is not None else s0['astro']['root']['l'])+[0,0,(0 if c is not None else 1.5)]; hdri(est,tuple(c),threads=4,**mundo_para_luz(s0))
         for j in range(paso//2 if paso>1 else 0,d,paso):
-            if paso==1 and n in FINO and j%2 and j<d-1: continue   # a doses: el intermedio sale por flujo optico
+            if paso==1 and n in FINO and j%2 and j<d-1 and not any(x<=j/FPS<=y for x,y in RAPIDO.get(n,[])): continue   # a doses: el intermedio sale por flujo optico
             s=FN[n](j/FPS); fr=INI[n]+j; cam=s['cam']; fw,r,u=cam_basis(cam['pos'],cam['tgt'],cam.get('roll',0)); hd=np.array(s['astro']['root']['l']); rb=np.array(s['robot']['proot']['l'])
             pts=[hd+[a,b,c] for a in(-.62,.62) for b in(-.62,.62) for c in(-.1,2.08)]+[rb+[a,b,c] for a in(-.3,.3) for b in(-.3,.3) for c in(-.25,.32)]; q=[proj(cam,RW,RH,p) for p in pts]; q=[a for a in q if a[2]>.05]
             x0,x1=max(min(a[0] for a in q)-4,0),min(max(a[0] for a in q)+4,RW); y0,y1=max(min(a[1] for a in q)-4,0),min(max(a[1] for a in q)+4,RH)
             if n in('S4','S7'): x0,y0,x1,y1=0,0,RW,RH
             f=dict(out=fexr(W,fr),cam=[float(a) for a in cam['pos']],fwd=list(map(float,fw)),up=list(map(float,u)),tanx=float(np.tan(np.radians(cam['fov'])/2)),astro=s['astro'],robot=s['robot'],crop=[x0/RW,1-y1/RH,x1/RW,1-y0/RH],sunE=s.get('sunE',12.5),ojo=s.get('ojo',(.20,.72,1.0,6)))
+            if arg('--faltan',0) and os.path.exists(f['out']): continue
             if s.get('hd')=='pf': f['hdri']=f'{OUT}/hdri/{fr:04d}.hdr'; st=(tuple(hd+[0,0,1.7]),mundo_para_luz(s)); hdri(f['hdri'],st[0],threads=4,**st[1])
             if 'foco' in s: f['dof']=list(s['foco'])
             if 'eco' in s: dr=nrm(np.array([2048,2600,137])-hd); f['eco']=dict(p=list(map(float,hd+dr*60)),t=list(map(float,hd+[0,0,1])),s=46,e=s['eco']['e'])
+            if arg('--faltan',0) and os.path.exists(f['out']): continue
             F.append(json.loads(json.dumps(f,default=lambda o:np.asarray(o).tolist())))
         n_ch=max(1,round(len(F)/14)) if paso==1 else 1
         for c in range(n_ch):
@@ -100,10 +103,11 @@ def capsula(img,t,W,H):
     b=np.zeros((H//2,W//2,3),np.float32); w,h=W/2,H/2; k=W/3840
     def pos(q): u=np.clip((q-1.6)/4.7,0,1); v=1-(1-u)**1.5; return w*(1.02-.46*v),h*(-.03+.565*v+.05*v*v),u
     x,y,u=pos(t); fin=1-sm(6.15,6.45,t); heat=sm(.15,.8,u); per=1.25-.85*u; r=np.random.default_rng(int(t*24))
-    for j in range(110):
-        q=t-j*.0135*(1+j*.012); 
+    ru=np.convolve(r.random(420),np.ones(9)/9,'same')
+    for i in range(400):
+        j=i*.275; q=t-j*.0135*(1+j*.012); 
         if q<1.6: break
-        a,c,_=pos(q); f=np.exp(-j/ (18+22*heat)); s=(1.4+j*.045)*k*per; n=.7+.6*r.random(); gauss(b,a,c,max(s,.5),np.array([2.6,1.15+.7*np.exp(-j/6),.45+1.6*np.exp(-j/5)])*f*n*(.12+1.3*heat)*fin)
+        a,c,_=pos(q); f=np.exp(-j/ (18+22*heat)); s=(1.4+j*.045)*k*per; n=(.55+.9*ru[i])*.30; gauss(b,a,c,max(s,.7),np.array([2.6,1.15+.7*np.exp(-j/6),.45+1.6*np.exp(-j/5)])*f*n*(.12+1.3*heat)*fin)
     gauss(b,x,y,3.0*k*per+.4,np.array([9,8,8.])*(.25+2.2*heat)*fin); gauss(b,x,y,16*k*per,np.array([1.0,.55,.35])*(heat*.9)*fin)
     for _ in range(14):
         q=t-r.random()*.7; a,c,_=pos(max(q,1.6)); gauss(b,a+r.normal()*5*k,c+r.normal()*4*k,.9*k+.3,np.array([3,1.5,.6])*heat*r.random()*fin)
@@ -175,7 +179,7 @@ def fotograma(fr,W,barras=True):
                 if n in FINO: q=cv2.GaussianBlur(q,(0,0),.55)   # suaviza el borde antes de ampliar
                 if abs(k-1)>1e-3: q=cv2.resize(q,None,fx=k,fy=k,interpolation=cv2.INTER_CUBIC if k>1 else cv2.INTER_AREA); q=np.maximum(q,0)
                 if n in('S2','S6','S8'):   # el polvo cubre las botas
-                    hd=np.array(s['astro']['root']['l']); _,yb,z=proj(s['cam'],W,H,hd); _,yt,_=proj(s['cam'],W,H,hd+[0,0,.55]); yy=np.arange(q.shape[0])+y0*k; q*=(1-.55*np.clip((yy-yt)/max(yb-yt,1),0,1))[:,None,None].astype(np.float32)
+                    hd=np.array(s['astro']['root']['l']); _,yb,z=proj(s['cam'],W,H,hd); _,yt,_=proj(s['cam'],W,H,hd+[0,0,.55]); yy=np.arange(q.shape[0])+y0*k; q*=(1-.26*np.clip((yy-yt)/max(yb-yt,1),0,1))[:,None,None].astype(np.float32)
                     if n=='S8':
                         sh=s['world']['shock']; d=np.hypot(*(hd[:2]-np.array([2048,2600]))); q*=1-.9*sm(d-25,d+30,sh)
                 pega(hdr,q,int(round(x0*k)),int(round(y0*k)))
@@ -190,7 +194,7 @@ def fotograma(fr,W,barras=True):
     if barras: B=(int(W*9/16)-H)//2; out=cv2.copyMakeBorder(out,B,B,0,0,cv2.BORDER_CONSTANT)
     return out
 def comp(a,b,sal):
-    W=arg('--w',3840); H=int(W*9/16); crf=arg('--crf',17); ff=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r','24','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv','-c:v','libx264','-preset',arg('--preset','fast'),'-crf',str(crf),'-pix_fmt','yuv420p','-g','48','-threads','2','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-video_track_timescale','24000',sal],stdin=subprocess.PIPE); t0=time.time()
+    W=arg('--w',3840); H=int(W*9/16); crf=arg('--crf',20); ff=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r','24','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv','-c:v','libx264','-preset',arg('--preset','fast'),'-crf',str(crf),'-pix_fmt','yuv420p','-g','48','-threads','2','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-video_track_timescale','24000',sal],stdin=subprocess.PIPE); t0=time.time()
     for k in range(a,b):
         ff.stdin.write(fotograma(k,W).tobytes())
         if (k-a)%12==11: print(sal[-9:],k-a+1,'/',b-a,round((time.time()-t0)/(k-a+1),2),'s/f',flush=True)

@@ -50,6 +50,9 @@ def en_cresta(m,A,B):
     if CRESTA is None: CRESTA=cresta(A,B)
     s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(CRESTA,axis=0),axis=1))]; g=lambda q:np.array([np.interp(q,s,CRESTA[:,0]),np.interp(q,s,CRESTA[:,1])]); a,b=g(m-.6),g(m+.6); return g(m),float(np.degrees(np.arctan2(b[1]-a[1],b[0]-a[0])))
 
+# tramos de accion rapida (giros, parpadeos): aqui no se interpola, se renderizan todos los fotogramas
+RAPIDO=dict(S3=[(.80,1.06),(1.85,2.76),(3.48,3.76),(4.05,4.95)],S4=[(.33,.62),(1.64,1.90),(2.02,3.25),(4.68,4.96)],S7=[(1.08,1.36),(2.78,3.06)])
+
 # ---------------- planos ----------------
 S2A,S2B=(1548,1371),(1600,1377)   # tramo de cresta (se afina en localizaciones)
 def S1(t):
@@ -74,7 +77,7 @@ def S4(t):
     return dict(cam=dict(pos=cp,tgt=tg,fov=34),world=dict(time=t+30,dust=.8,**ANILLO),astro=A,robot=B,ojo=(*oj,float(en)),foco=(float(lerp(1.63,1.21,ease(0,5.5,t))),2.0),desenfoque=17,post=dict(tint=(1.02,1,.98),bloom=.13),motas=.8,hd='pf')
 def S5(t):
     g=float(altura(*CB)); ru=88; hd=np.array([*CB,g]); e=ease(.1,5.6,t); A=en_mundo(quieto(t,yaw=2+4*sin(t*.4),pitch=2+7*e),CB,ru,g); B=pix(t+5,local(hd,ru,(.92+.25*e,.25,1.62+.16*e)),ru-90-6,tilt=6+6*e,alerta=.8)
-    fw=az(ru+1.5); la=az(ru-88.5); cp=hd+fw*lerp(-1.55,-4.3,e)+la*lerp(.12,1.15,e)+np.array([0,0,float(lerp(1.02,1.90,e))])+mano(t,.007); tg=np.array([2036+18*(1-e),2600,g+lerp(24,104,e)])
+    fw=az(ru+1.5); la=az(ru-88.5); cp=hd+fw*lerp(-1.45,-4.3,e)+la*lerp(.06,1.15,e)+np.array([0,0,float(lerp(1.50,1.92,e))])+mano(t,.007); tg=np.array([2036+18*(1-e),2600,g+lerp(40,104,e)])
     return dict(cam=dict(pos=cp,tgt=tg,fov=64),world=dict(time=t+40,dust=1.1,actor=(*hd,1.86),**ANILLO),astro=A,robot=B,post=dict(bloom=.12),motas=.7,hd='S5')
 S6P=np.array([2126.2,2214.5])
 def giro(t): return (.42+1.6*ease(1.4,8.5,t)+.22*max(t-3,0),.65+2.5*ease(1.8,8.5,t)+.34*max(t-3,0))
@@ -93,7 +96,7 @@ def S7(t):
     w=dict(time=T,dust=.9,ringA=giro(T),**ANILLO,ringOn=1,portal=.92+.08*sm(0,4,t),exposure=.84)
     return dict(cam=dict(pos=cp,tgt=tg,fov=34),world=w,astro=A,robot=B,ojo=(.5,.85,1.,9),eco=dict(e=float(82000*fl*(.75+.5*e))),foco=(float(lerp(1.45,1.05,e)),2.0),desenfoque=16,post=dict(bloom=.15,streak=.6),motas=.8,azul=1,sunE=7,hd='pf')
 def S8(t):
-    b=ease(.15,.55,t); T=t+11.5; sh=-1 if t<.35 else 30+ (t-.35)*165; c0=np.array([2133.,2196.]); g=float(altura(*c0)); a=.02+.20*b; cp=np.array([c0[0],c0[1]-2.2*t,g+2.4+.8*t])+mano(t*6,a*.35); tg=np.array([2050,2600,118+14*b])+mano(t*7,a*9,2)
+    b=ease(.15,.55,t); T=t+11.5; sh=-1 if t<.35 else 30+ (t-.35)*165; c0=np.array([2133.,2196.]); g=float(altura(*c0)); a=.02+.20*b; cp=np.array([c0[0],c0[1]-2.2*t,g+2.4+.8*t])+mano(t*6,a*.35); tg=np.array([2050,2600,90+14*b])+mano(t*7,a*9,2)
     xy=S6P+az(101)[:2]*1.1; gg=float(altura(*xy)); hd=np.array([*xy,gg]); A=en_mundo(quieto(t,pitch=16),xy,101,gg); k=ease(.6,1.5,t)
     for s,o in(('L',-1),('R',1)): A['hombro'+s]['r']=[3+72*k,o*(8+10*k),0]; A['codo'+s]['r']=[17+62*k,0,0]
     A['torso']['r'][0]+=-9*k; A['cadera'+'R']['r'][0]-=18*k; A['cabeza']['r'][0]-=24*k; B=pix(t*2,local(hd,101,(1.1,-.6-1.4*k,1.7)),11,tilt=8+20*k,alerta=1)
