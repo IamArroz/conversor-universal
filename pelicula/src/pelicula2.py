@@ -5,7 +5,7 @@
 import sys, json, os, subprocess, glob, time
 import importlib
 CAP=os.environ.get('ECO_CAP','planos2'); PL=importlib.import_module(CAP); globals().update({k:v for k,v in vars(PL).items() if not k.startswith('_')})
-import pelicula as P1, sombra as SB
+import pelicula as P1, sombra as SB, marte as MT
 from pelicula import disco, gauss, bokeh, pega, texto
 dims=lambda W:(W,int(round(W*16/9/2))*2)   # vertical
 from inter import instante
@@ -138,13 +138,14 @@ def fotograma(fr,W,barras=True):
     n,t=en(fr); s=FN[n](t); _,H=dims(W); post=dict(s.get('post',{}))
     if 'titulo' in s: D_=DUR[n]; bl_=s.get('blanco',False); hdr=titulo(t,W,H,bl_); post=dict(fade=1-sm(D_-.38,D_-.04,t),bloom=.16,streak=.9,vig=.15,thr=1.3,grain=.018,streakTint=tuple(np.array(TITULO[1])))
     else:
-        w=dict(s['world']); mar=w.get('mode',0)==2; bl=s.get('desenfoque',0); r=4 if bl>=14 else 2 if bl>=5 else 1; p=params(W//r,H//r,s['cam'],**w); (SB.pon(p,s) if r<4 else None); ax=np.zeros((p.H,p.W,3),np.float32) if s.get('refl') else None; hdr,dep=render(p,NT,aux=ax); np.nan_to_num(hdr,copy=False,nan=0,posinf=60,neginf=0)
+        w=dict(s['world']); mar=w.get('mode',0)==2; w.update(MT.mundo(PL,n,t) if CAP=='planos1v' else {}); bl=s.get('desenfoque',0); r=4 if bl>=14 else 2 if bl>=5 else 1; p=params(W//r,H//r,s['cam'],**w); (SB.pon(p,s) if r<4 else None); ax=np.zeros((p.H,p.W,3),np.float32) if s.get('refl') else None; hdr,dep=render(p,NT,aux=ax); np.nan_to_num(hdr,copy=False,nan=0,posinf=60,neginf=0)
         if ax is not None:
             q=personaje(n,t,W,'r')
             if q is not None:
                 A,(y0,y1,x0,x1),(h0,w0)=q; full=np.zeros((h0,w0,4),np.float32); full[y0:y1,x0:x1]=A; full=full[:,::-1]; k=w0/p.W; yy,xx=np.mgrid[:p.H,:p.W].astype(np.float32); K=p.W*.30/p.tanx; fw=np.array(p.fwd[:2]); fw/=np.linalg.norm(fw)+1e-6; rt=np.array(p.rgt[:2]); gx,gy=ax[...,1],ax[...,2]; mx=(xx+.5+(gx*rt[0]+gy*rt[1])*K)*k-.5; my=(yy+.5-(gx*fw[0]+gy*fw[1])*K)*k-.5; R_=cv2.remap(np.ascontiguousarray(full),mx.astype(np.float32),my.astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT); Fz=ax[...,:1]; hdr=hdr*(1-R_[...,3:]*Fz*.92)+np.minimum(R_[...,:3],30)*Fz*p.exposure
         if bl: hdr=bokeh(np.minimum(hdr,18),bl*W/2700/r)
         if r>1: hdr=cv2.resize(hdr,(W,H),interpolation=cv2.INTER_CUBIC if r==2 else cv2.INTER_LINEAR); hdr=np.maximum(hdr,0)
+        if CAP=='planos1v': MT.portal1(hdr,dep,s,n,t,W,H); MT.polvo_pasos(hdr,PL,s,n,t,W,H,False)
         if s.get('rocas'): P1.S6P=PL.S6P; P1.rocas(hdr,dep,s,W,H)
         q=personaje(n,t,W) if 'noa' in s or 'viejo' in s else None
         if q is not None:
@@ -155,6 +156,8 @@ def fotograma(fr,W,barras=True):
                 hd=np.array(s['noa']['root']['l'])+0; pe=RG.mundo(s['noa'],'pelvis')[1]; ba=np.array([pe[0],pe[1],hd[2]]); _,yb,_z=proj(s['cam'],W,H,ba); _,yt,_z=proj(s['cam'],W,H,ba+[0,0,.55]); yy=np.arange(A.shape[0])+y0*k; A*=(1-s['velo']*np.clip((yy-yt)/max(yb-yt,1),0,1))[:,None,None].astype(np.float32)
                 if 'tapa' in s: d_=np.hypot(*(ba[:2]-np.array([2048,2600]))); A*=1-.9*sm(d_-25,d_+30,s['tapa'])
             pega(hdr,A,int(round(x0*k)),int(round(y0*k)))
+        if CAP=='planos1v': MT.polvo_pasos(hdr,PL,s,n,t,W,H,True)
+        elif mar: MT.portal2(hdr,s,n,t,W,H)
         if s.get('motas') and mar: hdr+=cv2.resize(luciernagas(s,W,H,t+INI[n]),(W,H),interpolation=cv2.INTER_LINEAR)
         elif s.get('motas'): hdr+=cv2.resize(P1.motas(s,W,H,t+INI[n]),(W,H),interpolation=cv2.INTER_LINEAR)
         salpica(hdr,s,n,t,W,H)

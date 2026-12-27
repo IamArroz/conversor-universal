@@ -33,6 +33,9 @@ struct Params {
   // --- sombras reales de los personajes (sombra.py): 0 = sol, 1 = astrolabio
   float smU[6], smV[6], smS[6], smC[6], smH[2], smK[2]; int nSm, smN;
   float aoC[2], aoH; int aoN;        // oclusion de contacto en planta
+  // --- marte.py: huellas (x,y,angulo,pie), rocas (x,y,z,r,giro,alto,semilla,-), remolino (x,y,alto,fuerza)
+  float hue[256]; int nHue; float hueB[4]; float senda[4]; float roca[512]; int nRoca; float dev[4]; float marte;
+  const uniform float * uniform mon;   // montanas precalculadas (NM x NM, +-LM metros)
   const uniform float * uniform smD0; const uniform float * uniform smD1; const uniform float * uniform aoD;
 };
 
@@ -51,6 +54,7 @@ static inline float h2i(int x,int y){
   unsigned int n=(unsigned int)x*374761393u+(unsigned int)y*668265263u;
   n=(n^(n>>13))*1274126177u; n^=n>>16; return (float)(int)(n&0xffffff)*(1.f/16777215.f);
 }
+static inline uniform float h2u(uniform int x,uniform int y){ uniform unsigned int n=(uniform unsigned int)x*374761393u+(uniform unsigned int)y*668265263u; n=(n^(n>>13))*1274126177u; n^=n>>16; return (uniform float)(uniform int)(n&0xffffff)*(1.f/16777215.f); }
 static inline float h3i(int x,int y,int z){ return h2i(x+z*1619,y+z*31337); }
 static inline float vn2(float x,float y){
   float fx=floor(x),fy=floor(y); int ix=(int)fx,iy=(int)fy; x-=fx;y-=fy;
@@ -142,6 +146,18 @@ static inline v3 bandas(v3 n,uniform float t){
   float s=.5f+.5f*sin(la*21.f+w*7.f+tb*2.2f);
   v3 c=mix3(V(.62f,.42f,.27f),V(.92f,.78f,.60f),s); c=mix3(c,V(.42f,.24f,.17f),sst(.52f,.8f,tb)*.8f);
   c=mix3(c,V(.80f,.55f,.42f),sst(.25f,.0f,abs(la+.28f))*.6f); return c; }
+// crateres sobre una esfera/plano 3D: altura con borde levantado
+static inline float crat1(v3 p,uniform int sd){ float X=floor(p.x-.5f),Y=floor(p.y-.5f),Z=floor(p.z-.5f); float h=0; 
+  for(uniform int k=0;k<8;k++){ float cx=X+(k&1),cy=Y+((k>>1)&1),cz=Z+(k>>2); int ix=(int)cx,iy=(int)cy,iz=(int)cz+sd; float h0=h3i(ix,iy,iz); float r=.10f+.36f*h0*h0; v3 c=V(cx+.5f+(h3i(ix+7,iy,iz)-.5f)*.3f,cy+.5f+(h3i(ix,iy+9,iz)-.5f)*.3f,cz+.5f+(h3i(ix,iy,iz+5)-.5f)*.3f); 
+    float d=len3(p-c)/r; if(h3i(ix+3,iy+5,iz)>.45f&&d<1.8f){ float hu=d<1?(d*d-1)*.9f:0.f; h+=r*(max(hu,-.62f)+.34f*exp(-(d-1)*(d-1)*26.f)); } } return h; }
+static inline float luna_h(v3 q){ return crat1(q*2.3f,3)*.55f+crat1(q*5.1f+V(3.3f,1.7f,9.1f),17)*.26f+crat1(q*11.f+V(1.3f,7.7f,2.1f),41)*.11f+.05f*fbm3(q*6.f,4); }
+// Fobos: luna irregular y craterizada. R = radio angular
+static inline void fobos(const uniform Params &P,v3 rd,v3 dir,uniform float R,v3 &col,float &a){
+  col=V(0,0,0); a=0; float b=dot3(rd,dir); if(b<1-R*R*1.3f) return; v3 e1=nrm(cr(V(0,0,1),dir)); v3 e2=cr(dir,e1); float u=dot3(rd,e1)/R,v=dot3(rd,e2)/R; uniform float ca=cos(.55f),sa=sin(.55f); float U=(ca*u+sa*v)/1.18f,W=(-sa*u+ca*v)/.90f; 
+  float an=atan2(W,U); float sil=.92f+.045f*sin(an*2.f+.6f)+.030f*sin(an*3.f+2.f)+.018f*sin(an*5.f+1.f)+.010f*sin(an*9.f); float rh=sqrt(U*U+W*W)/sil; uniform float px=2*P.tanx/P.W/R; a=sat((1-rh)/(px*1.4f)+.5f); if(rh>1){ if(a>0) rh=.9995f; else return; }
+  float z=sqrt(max(1-rh*rh,0.f)); v3 q=V(U/sil,W/sil,z); float e=.012f+px; float h=luna_h(q); v3 g=V(luna_h(q+V(e,0,0))-h,luna_h(q+V(0,e,0))-h,luna_h(q+V(0,0,e))-h)*(1.f/e); v3 n=nrm(q-(g-q*dot3(g,q))*1.15f); 
+  v3 sun=V(P.sun[0],P.sun[1],P.sun[2]); v3 sl=V(dot3(sun,e1),dot3(sun,e2),-dot3(sun,dir)); sl=nrm(V(ca*sl.x+sa*sl.y,-sa*sl.x+ca*sl.y,max(sl.z,.18f))); 
+  float nl=max(dot3(n,sl),0.f)*sst(-.10f,.18f,dot3(q,sl)); float t=fbm3(q*3.4f,4); col=mix3(V(.40f,.33f,.27f),V(.60f,.50f,.42f),t)*(nl*2.0f+.035f); }
 // gigante gaseoso con anillos; devuelve color y alfa
 static inline void gigante(const uniform Params &P,v3 rd,uniform float detail,v3 &col,float &a){
   uniform float D=1.f/sin(P.planetR); v3 c=V(P.planetDir[0],P.planetDir[1],P.planetDir[2])*D; v3 sun=V(P.sun[0],P.sun[1],P.sun[2]);
@@ -181,7 +197,7 @@ static inline v3 skyBase(const uniform Params &P,v3 rd){ // sin sol ni planeta; 
 static inline v3 sky(const uniform Params &P,v3 rd){
   v3 sun=V(P.sun[0],P.sun[1],P.sun[2]); v3 c=skyBase(P,rd);
   float star=estrellas(rd,95.f)*.35f*sst(.10f,.5f,rd.z); c+=V(.8f,.9f,1.f)*star;
-  v3 pc;float pa; gigante(P,rd,1.f,pc,pa); 
+  v3 pc;float pa; if(P.marte>.5f){ v3 pd=V(P.planetDir[0],P.planetDir[1],P.planetDir[2]); fobos(P,rd,pd,P.planetR,pc,pa); v3 c2;float a2; fobos(P,rd,nrm(pd+V(-.30f,.10f,.17f)),P.planetR*.13f,c2,a2); if(a2>0){ pc=c2; pa=a2; } pc=pc*1.5f; } else gigante(P,rd,1.f,pc,pa); 
   // el planeta se ve a traves de la atmosfera
   float ex=1-exp(-max(rd.z,0.f)*7.f-.10f); c=c-V(.8f,.9f,1.f)*(star*pa)+pc*(pa*ex*.55f);
   // sol
@@ -194,6 +210,42 @@ static inline v3 sky(const uniform Params &P,v3 rd){
 
 // mesetas lejanas
 static inline float mesa(float az,uniform float seed,uniform float f){ float n=fbm2(az*f+seed,seed,4); float m=sst(.42f,.60f,n); return m*(.55f+.45f*vn2(az*f*2.3f+seed,3.f))+.12f*fbm2(az*f*9.f,seed,3); }
+
+// --- montanas de Marte: macizos con crestas y estratos, desde 4 km. Altura en el punto (x,y)
+static inline float monte(float x,float y,uniform int oc){ float dx=x-2048.f,dy=y-2600.f; float r=sqrt(dx*dx+dy*dy); float w=sst(3500.f,6000.f,r); float ir=1.f/max(r,1.f); 
+  float m=.58f+.75f*sst(.36f,.64f,fbm2(dx*ir*2.3f+11.f,dy*ir*2.3f+4.f,3)); float X=x*.00034f+5.f,Y=y*.00034f+9.f; X+=.35f*vn2(X*1.7f,Y*1.7f); float a=.55f,s=0,pr=1; 
+  for(uniform int i=0;i<oc;i++){ float v=1-abs(2*vn2(X,Y)-1.f); v*=v; s+=a*v*pr; pr=.25f+.75f*v; float nx=1.68f*X+1.26f*Y+3.1f; Y=-1.26f*X+1.68f*Y+7.7f; X=nx; a*=.48f; }
+  m*=1+.80f*sst(.50f,.95f,dy*ir);
+  float h=w*m*pow(s,1.25f)*2050.f*(.60f+.45f*sst(6000.f,11000.f,r)); float q=h/125.f; float f=fr(q); float te=125.f*(floor(q)+sst(.22f,.86f,f)); return mixf(h,te,.50f)-60.f*(1-w); }
+#define NM 6144
+#define LM 16000.f
+export void hornea(uniform float o[],uniform int y0,uniform int y1){ for(uniform int y=y0;y<y1;y++) foreach(x=0 ... NM){ float X=2048.f+((x+.5f)/NM*2-1)*LM,Y=2600.f+((y+.5f)/NM*2-1)*LM; o[y*NM+x]=monte(X,Y,6); } }
+static inline float monB(const uniform float * uniform m,float x,float y){ float u=clamp(((x-2048.f)/LM+1)*.5f*NM-.5f,0.f,NM-1.01f),v=clamp(((y-2600.f)/LM+1)*.5f*NM-.5f,0.f,NM-1.01f); int ix=(int)u,iy=(int)v; u-=ix; v-=iy; int k=iy*NM+ix;
+  #pragma ignore warning(perf)
+  return mixf(mixf(m[k],m[k+1],u),mixf(m[k+NM],m[k+NM+1],u),v); }
+static inline float monteMarch(const uniform Params &P,v3 ro,v3 rd){ float t=2300.f,tp=2300.f,res=-1.f; 
+  for(uniform int i=0;i<260;i++){ v3 p=ro+rd*t; if(p.z>2900.f&&rd.z>0) break; float d=p.z-monB(P.mon,p.x,p.y); if(d<0){ res=t; break; } tp=t; t+=max(d*.45f,t*.0030f); if(t>16500.f) break; }
+  if(res>0){ float a=tp,b=res; for(uniform int k=0;k<7;k++){ float m=(a+b)*.5f; v3 p=ro+rd*m; if(p.z<monB(P.mon,p.x,p.y)) b=m; else a=m; } res=b; } return res; }
+static inline v3 monteColor(const uniform Params &P,v3 ro,v3 rd,float t){ v3 p=ro+rd*t; v3 sun=V(P.sun[0],P.sun[1],P.sun[2]); v3 sc=V(P.sunCol[0],P.sunCol[1],P.sunCol[2]); float e=max(7.f,t*2*P.tanx/P.W*1.3f); float h=monte(p.x,p.y,8); 
+  v3 n=nrm(V(h-monte(p.x+e,p.y,8),h-monte(p.x,p.y+e,8),e)); float sl=1-n.z; float sh=1; float k=60.f; for(uniform int i=0;i<13;i++){ v3 q=V(p.x,p.y,max(p.z,h)+6.f)+sun*k; float d=q.z-monB(P.mon,q.x,q.y); sh=min(sh,sat(.5f+9.f*d/k)); k*=1.36f; }
+  float b=fbm2(p.z*.030f+fbm2(p.x*.004f,p.y*.004f,3)*2.f,3.f,4); v3 al=mix3(V(.30f,.135f,.075f),V(.56f,.300f,.165f),sst(.25f,.65f,b)); al=mix3(al,V(.60f,.34f,.19f),sst(.30f,.12f,sl)*.8f); 
+  v3 amb=skyBase(P,nrm(V(n.x*.6f,n.y*.6f,1.f)))*1.7f+V(.05f,.085f,.15f)*.9f+V(.30f,.14f,.07f)*.12f; v3 c=al*(sc*(max(dot3(n,sun),0.f)*sh)+amb); 
+  float f=1-exp(-t*(.000060f+.000135f*exp(-max(p.z,0.f)/260.f))); float mu=max(dot3(rd,sun),0.f); v3 fc=skyBase(P,nrm(V(rd.x,rd.y,max(rd.z,0.f)*.4f+.035f)))*.92f+V(1.f,.50f,.20f)*(.35f*pow(mu,5.f)); return mix3(c,fc,f); }
+// --- rocas: bloques angulosos trazados de verdad
+static inline float sdRoca(v3 q,uniform float sd,uniform float al,uniform int oc){ q.z/=al; q.x*=.82f; float d=len3(q)-1.f; for(uniform int k=0;k<7;k++){ uniform int si=(uniform int)sd; uniform float a=h2u(si+k*13,5)*6.2832f,z=h2u(si+k*7,11)*1.7f-.6f; uniform float c=sqrt(max(1-min(z*z,1.f),0.f)); d=max(d,q.x*cos(a)*c+q.y*sin(a)*c+q.z*min(z,1.f)-(.50f+.30f*h2u(si+k,23))); } 
+  d-=.16f*(fbm3(q*2.6f+V(sd,sd*.7f,0),oc)-.5f); return d*min(al,1.f)*.80f; }
+static inline float rocaMarch(const uniform Params &P,v3 ro,v3 rd,float tmax,int &id){ float best=tmax; id=-1; 
+  for(uniform int i=0;i<P.nRoca;i++){ uniform v3 c={P.roca[i*8],P.roca[i*8+1],P.roca[i*8+2]}; uniform float R=P.roca[i*8+3]; v3 o=ro-c; float b=dot3(o,rd),q=dot3(o,o)-R*R*1.7f; float D=b*b-q; 
+    cif(D>0&&-b+sqrt(max(D,0.f))>0&&-b-sqrt(max(D,0.f))<best){ float sq=sqrt(D); float t=max(-b-sq,.05f),t1=min(-b+sq,best); uniform float cg=cos(P.roca[i*8+4]),sg=sin(P.roca[i*8+4]),iR=1.f/R; float px=t*2*P.tanx/P.W; v3 od=V((cg*o.x+sg*o.y)*iR,(-sg*o.x+cg*o.y)*iR,o.z*iR),rr=V((cg*rd.x+sg*rd.y)*iR,(-sg*rd.x+cg*rd.y)*iR,rd.z*iR);
+      for(uniform int k=0;k<30;k++){ if(t>=t1) break; float d=sdRoca(od+rr*t,P.roca[i*8+6],P.roca[i*8+5],3)*R; if(d<px*.6f+.0006f){ best=t; id=i; break; } t+=max(d,.0025f*R+px*.3f); } } }
+  return id>=0?best:-1.f; }
+static inline float rocaSombra(const uniform Params &P,v3 p,float &ao){ uniform v3 s={P.sun[0],P.sun[1],P.sun[2]}; float r=1; ao=1; for(uniform int i=0;i<P.nRoca;i++){ uniform float R=P.roca[i*8+3]; v3 c=V(P.roca[i*8],P.roca[i*8+1],P.roca[i*8+2])-p; float tc=dot3(c,s); float d2=dot3(c,c); if(d2>R*R*120.f) continue; v3 q=c-s*tc; float d=sqrt(q.x*q.x+q.y*q.y+q.z*q.z/(P.roca[i*8+5]*P.roca[i*8+5]))/R; if(tc>0) r*=sst(.62f,.90f+tc*.022f/R,d); ao*=1-.50f*sst(1.75f,.75f,sqrt(d2)/R); } return r; }
+// --- huella de bota: profundidad con reborde y dibujo de la suela. (u ancho, v largo)
+static inline float huellaH(float u,float v){ float hw=.050f+.0085f*cos((v-.065f)*19.f)-.006f*sst(-.02f,-.06f,v)*0.f; float d=max(abs(u)-hw,abs(v)-.150f); { float cy=abs(v)-.105f; if(cy>0){ float ex=abs(u)/hw; d=max(d,(sqrt(ex*ex+(cy/.047f)*(cy/.047f))-1.f)*.045f); } }
+  float hu=sst(.007f,-.010f,d); float tr=.0055f*sst(-.35f,.35f,sin(v*224.f+abs(u)*70.f))*sst(-.006f,-.016f,d); return hu*(-.030f+tr)+.0080f*exp(-(d-.018f)*(d-.018f)*(d>.018f?1300.f:4200.f))*(1-hu); }
+static inline float huellas(const uniform Params &P,float x,float y){ float h=0; float ru=(vn2(x*85.f,y*85.f)-.5f)*.012f+(vn2(x*31.f,y*31.f)-.5f)*.010f; for(uniform int i=0;i<P.nHue;i++){ uniform float hx=P.hue[i*4],hy=P.hue[i*4+1],c=cos(P.hue[i*4+2]),s=sin(P.hue[i*4+2]); float dx=x-hx,dy=y-hy; if(dx*dx+dy*dy<.050f){ float v=dx*c+dy*s,u=(dx*s-dy*c)*P.hue[i*4+3]; float e=huellaH(u-.010f*sst(-.05f,.12f,v)+ru,v+ru); h=abs(e)>abs(h)?e:h; } } return h; }
+// --- guijarros (solo sombreado): devuelve altura relativa del guijarro y su semilla
+static inline float guijarro(const uniform Params &P,float x,float y,uniform float ce,uniform int sd,float &se){ float X=floor(x/ce),Y=floor(y/ce); int ix=(int)X+sd,iy=(int)Y; float h0=h2i(ix,iy); se=h0; float ma=sst(.46f,.66f,vn2(x*.11f+sd,y*.11f)); if(h0>.10f+.42f*ma) return 0.f; float r=ce*(.07f+.20f*h2i(ix+5,iy)); float cx=(X+.3f+.4f*h2i(ix,iy+3))*ce,cy=(Y+.3f+.4f*h2i(ix+9,iy))*ce; if(P.senda[2]!=0||P.senda[3]!=0){ float ds=abs((cx-P.senda[0])*P.senda[3]-(cy-P.senda[1])*P.senda[2]); if(ds<.26f+r) return 0.f; } float dx=x-cx,dy=y-cy; float an=atan2(dy,dx); float d=sqrt(dx*dx+dy*dy)/(r*(.84f+.16f*sin(an*3.f+h0*40.f)+.09f*sin(an*5.f+h0*90.f))); return d<1?r*.72f*sqrt(1-d*d):0.f; }
 
 static inline float fogAmt(const uniform Params &P,v3 ro,v3 rd,float t){ // niebla exponencial con altura
   uniform float b=.012f; float k=rd.z*b; float base=P.fog*exp(-max(ro.z-5.f,0.f)*b); float x=k*t; float I=abs(x)>1e-3f?(1-exp(-x))/k:t; return 1-exp(-base*I); }
@@ -296,10 +348,16 @@ static v3 desierto(const uniform Params &P,const uniform float hm[],const unifor
     { float f=2.3f; float ph=u*f+w1*2.2f+vn2(p.x*.16f+5.f,p.y*.16f)*4.f; float k=sst(1.4f,.35f,fp)*am; float sn,cs; sincos(ph,&sn,&cs); gx+=cs*.030f*k*dirx; gy+=cs*.030f*k*diry; }
     { float k=sst(9.f,2.f,fp); float e=1.3f; float a0=fbm2(p.x*.21f,p.y*.21f,3); gx+=(fbm2(p.x*.21f+.21f*e,p.y*.21f,3)-a0)*.16f*k; gy+=(fbm2(p.x*.21f,p.y*.21f+.21f*e,3)-a0)*.16f*k; }
     { float k=sst(.03f,.008f,fp); if(k>0){ gx+=(vn2(p.x*60.f,p.y*60.f)-.5f)*.22f*k; gy+=(vn2(p.x*60.f+31.f,p.y*60.f)-.5f)*.22f*k; } }
+    float hs=1,peb=0,pse=0; // sombra propia de huellas y guijarros
+    cif(P.nHue>0&&fp<.012f&&p.x>P.hueB[0]&&p.x<P.hueB[1]&&p.y>P.hueB[2]&&p.y<P.hueB[3]){ float e=max(.0022f,fp*.5f); float h0=huellas(P,p.x,p.y); 
+      cif(h0!=0){ gx=gx*.45f+(huellas(P,p.x+e,p.y)-h0)/e; gy=gy*.45f+(huellas(P,p.x,p.y+e)-h0)/e; uniform float sh_=sqrt(P.sun[0]*P.sun[0]+P.sun[1]*P.sun[1]); uniform float te=P.sun[2]/sh_; for(uniform int k=1;k<=7;k++){ uniform float q=.007f*k*(1+.35f*k); float hk=huellas(P,p.x+P.sun[0]/sh_*q,p.y+P.sun[1]/sh_*q); hs=min(hs,sst(.0060f,-.0015f,hk-h0-q*te)); } hs=.10f+.90f*hs; } }
+    cif(P.marte>.5f&&tt<46.f){ uniform float ce[2]={.62f,.19f}; float fd0=sst(46.f,24.f,tt); for(uniform int L=0;L<2;L++){ float s1; float fd=fd0*sst(ce[L]*.13f,ce[L]*.035f,fp); if(fd<=0) continue; float g0=guijarro(P,p.x,p.y,ce[L],L*77,s1); uniform float e=ce[L]*.012f; 
+        cif(g0>0){ float qx=(guijarro(P,p.x+e,p.y,ce[L],L*77,s1)-g0)/e,qy=(guijarro(P,p.x,p.y+e,ce[L],L*77,s1)-g0)/e; gx=mixf(gx,clamp(qx,-1.6f,1.6f),fd); gy=mixf(gy,clamp(qy,-1.6f,1.6f),fd); peb=fd; pse=s1; } 
+        else { uniform float ih=1.f/sqrt(P.sun[0]*P.sun[0]+P.sun[1]*P.sun[1]); float o=0; for(uniform int k=1;k<=4;k++){ uniform float q=ce[L]*.11f*k; float s2; float g=guijarro(P,p.x+P.sun[0]*ih*q,p.y+P.sun[1]*ih*q,ce[L],L*77,s2); o=max(o,sst(0.f,ce[L]*.03f,g-q*P.sun[2]*ih)); } hs*=1-.80f*o*fd; } } }
     v3 n=nrm(V(-gx,-gy,1)); v3 ng=nrm(V(-hg.y,-hg.z,1));
-    float sh=sunShadow(P,hm,p+ng*.25f,46,true); float a=hBil(ao,P.hmN,is,p.x,p.y); float cp=contactoP(P,p); sh*=1-sombraP(P,0,p); a*=cp;
+    float sh=sunShadow(P,hm,p+ng*.25f,46,true); float a=hBil(ao,P.hmN,is,p.x,p.y); float cp=contactoP(P,p); sh*=(1-sombraP(P,0,p))*hs; a*=cp; if(P.nRoca>0){ float ra; sh*=rocaSombra(P,p,ra); a*=ra; cp*=ra; }
     float nl=max(dot3(n,sun),0.f)*sst(-.02f,.10f,dot3(ng,sun));
-    float var=fbm2(p.x*.012f,p.y*.02f,4); v3 alb=mix3(V(.56f,.315f,.165f),V(.70f,.45f,.265f),sst(.3f,.7f,var)); alb=mix3(alb,V(.40f,.20f,.11f),sst(.42f,.7f,sl)*.35f);
+    float var=fbm2(p.x*.012f,p.y*.02f,4); v3 alb=mix3(V(.56f,.315f,.165f),V(.70f,.45f,.265f),sst(.3f,.7f,var)); alb=mix3(alb,V(.40f,.20f,.11f),sst(.42f,.7f,sl)*.35f); if(P.marte>.5f){ alb=V(alb.x*.99f,alb.y*.90f,alb.z*.86f); if(peb>0) alb=mix3(alb,mix3(V(.17f,.095f,.065f),V(.36f,.20f,.125f),fr(pse*37.f)),peb*(.55f+.45f*sst(.75f,.35f,n.z))); }
     float gr=vn2(p.x*85.f,p.y*85.f); alb=alb*(1.f+(gr-.5f)*.34f*sst(.02f,.004f,fp));
     v3 amb=(skyBase(P,nrm(V(n.x*.8f,n.y*.8f,1.f)))*1.9f+V(.05f,.085f,.15f)*1.3f+skyBase(P,nrm(V(n.x,n.y,.12f)))*.75f)*(.35f+.65f*a)+V(.36f,.17f,.075f)*((1-a)*.5f+.10f); amb=amb*cp;
     // retrodispersion + translucidez del borde
@@ -311,7 +369,15 @@ static v3 desierto(const uniform Params &P,const uniform float hm[],const unifor
       // reflejo rasante
       v3 h2=nrm(L-rd); col+=BL*(glowAll*.25f*at*pow(max(dot3(n,h2),0.f),24.f)); }
   }
-  if(hit<.5f){ col=sky(P,rd); 
+  if(P.nRoca>0&&isRing<.5f){ int id; float h=rocaMarch(P,ro,rd,tt,id); if(h>0){ tt=h; hit=1; col=V(0,0,0); v3 p=ro+rd*h; 
+      foreach_unique(i in id){ if(i>=0){ uniform v3 c={P.roca[i*8],P.roca[i*8+1],P.roca[i*8+2]}; uniform float R=P.roca[i*8+3]; uniform float cg=cos(P.roca[i*8+4]),sg=sin(P.roca[i*8+4]),iR=1.f/R,sd=P.roca[i*8+6],al=P.roca[i*8+5]; v3 o=p-c; v3 q=V((cg*o.x+sg*o.y)*iR,(-sg*o.x+cg*o.y)*iR,o.z*iR); float e=.012f+h*2*P.tanx/P.W*iR; v3 k1=V(1,-1,-1),k2=V(-1,-1,1),k3=V(-1,1,-1),k4=V(1,1,1);
+        v3 m=nrm(k1*sdRoca(q+k1*e,sd,al,5)+k2*sdRoca(q+k2*e,sd,al,5)+k3*sdRoca(q+k3*e,sd,al,5)+k4*sdRoca(q+k4*e,sd,al,5)); m=nrm(m+V(vn3(q*17.f)-.5f,vn3(q*17.f+9.f)-.5f,vn3(q*17.f+17.f)-.5f)*.35f); v3 n=V(cg*m.x-sg*m.y,sg*m.x+cg*m.y,m.z);
+        float sh=sunShadow(P,hm,p+n*.10f,22,true)*(1-sombraP(P,0,p)); float g=hBil(hm,P.hmN,is,p.x,p.y); float b=fbm3(q*3.1f+sd,4); v3 alb=mix3(V(.155f,.085f,.060f),V(.34f,.185f,.115f),sst(.3f,.7f,b)); float du=sst(.45f,.85f,n.z+.25f*(b-.5f)); alb=mix3(alb,V(.58f,.31f,.165f),max(du*.75f,sst(.10f,.0f,(p.z-g)*iR)*.9f)); float a=.45f+.55f*sst(-.1f,.6f,(p.z-g)*iR);
+        v3 amb=(skyBase(P,nrm(V(n.x*.8f,n.y*.8f,abs(n.z)+.35f)))*1.9f+V(.05f,.085f,.15f)*1.2f)*(.4f+.6f*sat(n.z*.5f+.5f))+V(.36f,.17f,.075f)*(.30f*sat(.5f-.5f*n.z)); col=alb*(sc*(max(dot3(n,sun),0.f)*sh)+amb*a); 
+        if(glowAll>.001f){ v3 L=RC-p; float d2=dot3(L,L); L=L*rsqrt(d2); col+=alb*BL*(glowAll*2.1f*RR*RR/(d2+RR*RR*.12f)*(max(dot3(n,L),0.f)*.9f+.06f)); } } } } }
+  float mt=-1; if(P.marte>.5f&&rd.z<.30f&&(hit<.5f||(tt>2400.f&&isRing<.5f))){ mt=monteMarch(P,ro,rd); if(mt>0&&mt<tt){ hit=2; tt=mt; col=monteColor(P,ro,rd,mt); } }
+  if(hit<.5f&&P.marte>.5f){ col=sky(P,rd); tt=TM; }
+  else if(hit<.5f){ col=sky(P,rd); 
     // mesetas al fondo en 2 capas
     float az=atan2(rd.y,rd.x); float el=rd.z/hzr; v3 hc=skyBase(P,nrm(V(rd.x,rd.y,.02f)));
     float m1=mesa(az,3.7f,2.6f)*.052f-.004f, m2=mesa(az,8.1f,4.1f)*.036f-.004f; float px=2*P.tanx/P.W;
@@ -320,7 +386,7 @@ static v3 desierto(const uniform Params &P,const uniform float hm[],const unifor
   outT=hit>0?tt:1e6f;
   // --- atmosfera
   float ft=hit>0?tt:(rd.z<.02f?TM:min(TM,220.f/max(rd.z,.01f)));
-  float f=fogAmt(P,ro,rd,ft); if(hit<.5f) f*=sst(.12f,-.01f,rd.z)*.85f; float mu=max(dot3(rd,sun),0.f);
+  float f=fogAmt(P,ro,rd,ft); if(hit>1.5f&&hit<2.5f) f=0; if(hit<.5f) f*=sst(.12f,-.01f,rd.z)*.85f; float mu=max(dot3(rd,sun),0.f);
   v3 fc=skyBase(P,nrm(V(rd.x,rd.y,max(rd.z,0.f)*.4f+.035f)))*.92f+V(1.f,.50f,.20f)*(.35f*pow(mu,5.f)); 
   if(glowAll>.001f&&P.ringVis>.5f){ v3 L=ro+rd*min(ft,700.f)-RC; fc+=BL*(glowAll*.10f*RR*RR/(dot3(L,L)+RR*RR)); }
   col=mix3(col,fc,f);
@@ -328,6 +394,7 @@ static v3 desierto(const uniform Params &P,const uniform float hm[],const unifor
   // columna de humo del accidente
   if(P.smokeOn>.01f){ v3 S=V(P.smoke[0],P.smoke[1],P.smoke[2]); float tc=((S.x-ro.x)*rd.x+(S.y-ro.y)*rd.y)/(hzr*hzr); if(tc>0&&tc<tt+60.f){ v3 p=ro+rd*tc-S; float side=p.x*(-rd.y/hzr)+p.y*(rd.x/hzr); side=(p.x*rd.y-p.y*rd.x)/hzr; float z=p.z; 
       if(z>-5.f&&z<900.f){ float drift=z*.30f+pow(max(z,0.f)*.01f,2.f)*9.f; float wd=5.f+z*.115f; float s=side-drift; float n=fbm3(V(s*.035f,z*.018f-P.time*.55f,1.f+P.time*.05f),5); float d=exp(-s*s/(wd*wd))*sst(.18f,.62f,n+.12f*exp(-s*s/(wd*wd)))*sst(-4.f,3.f,z)*exp(-z*.0026f); v3 k=mix3(V(.055f,.045f,.045f),V(.55f,.29f,.16f),sst(.3f,.75f,n)*.55f+.10f); k=mix3(k,fc,fogAmt(P,ro,rd,tc)); col=mix3(col,k,sat(d*1.15f*P.smokeOn)); } } }
+  if(P.dev[3]>.01f){ v3 S=V(P.dev[0],P.dev[1],hBil(hm,P.hmN,is,P.dev[0],P.dev[1])-4.f); float tc=((S.x-ro.x)*rd.x+(S.y-ro.y)*rd.y)/(hzr*hzr); if(tc>0&&tc<tt+30.f){ v3 p=ro+rd*tc-S; float z=p.z; uniform float H=P.dev[2]; if(z>0&&z<H){ float side=(p.x*rd.y-p.y*rd.x)/hzr; float sw=sin(z*.020f-P.time*.35f)*(3.f+z*.05f)+z*.10f; float w=2.6f+z*.052f+9.f*exp(-z*.12f); float x=(side-sw)/w; if(abs(x)<2.2f){ float an=asin(clamp(x,-1.f,1.f)); float n=fbm3(V(cos(an)*1.6f+P.time*1.7f,z*.045f-P.time*.9f,an*1.4f-z*.03f),5),n2=fbm3(V(x*2.f-P.time*2.6f,z*.11f-P.time*1.3f,7.f),4); float d=exp(-x*x*1.5f)*sst(.22f,.66f,n*.7f+n2*.4f)*sst(H,H*.55f,z)*sst(0.f,3.f,z+2.f); v3 k=fc*(.92f+.42f*sst(-.9f,.9f,-x)*n2)+sc*(.018f+.03f*n);  col=mix3(col,k,sat(d*P.dev[3])); } } } }
   // --- polvo volumetrico a ras de suelo + onda expansiva
   if(P.volSteps>0&&P.shock>0){ float ve=min(tt,1100.f); float T=1; v3 ac=V(0,0,0); 
     float g=pow(mu,8.f); v3 dl=sc*(.055f+.55f*g)+skyBase(P,V(0,0,1))*.9f; float pt=0;
@@ -355,14 +422,15 @@ static v3 desierto(const uniform Params &P,const uniform float hm[],const unifor
 static v3 orbita(const uniform Params &P,v3 ro,v3 rd){
   v3 sun=V(P.sun[0],P.sun[1],P.sun[2]); v3 c=V(.55f,.65f,.95f)*estrellas(rd,120.f)*1.0f+V(1.f,.8f,.6f)*estrellas(nrm(rd+V(.31f,.12f,.07f)),70.f)*.9f;
   float neb=fbm3(rd*3.1f+V(2.f,0,0),5); c+=V(.030f,.020f,.040f)*sst(.42f,.75f,neb)+V(.012f,.018f,.030f)*neb; 
-  v3 pc;float pa; gigante(P,rd,1.f,pc,pa); c=c*(1-pa)+pc*pa*.85f;
+  v3 pc;float pa; if(P.marte>.5f) fobos(P,rd,V(P.planetDir[0],P.planetDir[1],P.planetDir[2]),P.planetR,pc,pa); else gigante(P,rd,1.f,pc,pa); c=c*(1-pa)+pc*pa*.85f;
   // luna desertica: esfera radio 1 en el origen
   float b=dot3(ro,rd),q=dot3(ro,ro)-1.f; float d=b*b-q; float tca=-b; v3 pm=ro+rd*max(tca,0.f); float alt=len3(pm)-1.f; v3 up=nrm(pm);
   float sd=dot3(up,sun); float mu=dot3(rd,sun); 
   if(d>0&&b<0){ float t=-b-sqrt(d); v3 n=ro+rd*t; float nl=dot3(n,sun);
     float e=.0016f; v3 pp=n*9.f; float w=fbm3(pp*.8f,4); v3 qv=pp+V(w,w*.7f,-w)*1.8f; float h=fbm3(qv*2.2f,7); float hx=fbm3((qv+V(.03f,0,0))*2.2f,7),hy=fbm3((qv+V(0,.03f,0))*2.2f,7),hz=fbm3((qv+V(0,0,.03f))*2.2f,7);
     v3 g=V(hx-h,hy-h,hz-h)*(1.f/.03f); v3 nn=nrm(n-(g-n*dot3(g,n))*.30f); float du=.5f+.5f*sin(qv.x*40.f+fbm3(qv*6.f,3)*18.f);
-    v3 al=mix3(V(.46f,.25f,.13f),V(.72f,.47f,.28f),sst(.32f,.62f,h)); al=mix3(al,V(.20f,.12f,.09f),sst(.55f,.72f,w)*.8f); al=al*(1.f-.13f*du*sst(.3f,.5f,h));
+    if(P.marte>.5f){ v3 cp=n*26.f; float e2=.035f; float c0=crat1(cp,5)+.42f*crat1(cp*2.7f+V(3.1f,1.f,2.f),29); v3 gc=V(crat1(cp+V(e2,0,0),5)+.42f*crat1((cp+V(e2,0,0))*2.7f+V(3.1f,1.f,2.f),29)-c0,crat1(cp+V(0,e2,0),5)+.42f*crat1((cp+V(0,e2,0))*2.7f+V(3.1f,1.f,2.f),29)-c0,crat1(cp+V(0,0,e2),5)+.42f*crat1((cp+V(0,0,e2))*2.7f+V(3.1f,1.f,2.f),29)-c0)*(1.f/e2); nn=nrm(nn-(gc-n*dot3(gc,n))*.62f); }
+    v3 al=mix3(V(.46f,.25f,.13f),V(.72f,.47f,.28f),sst(.32f,.62f,h)); if(P.marte>.5f) al=V(al.x*.98f,al.y*.80f,al.z*.68f); al=mix3(al,V(.20f,.12f,.09f),sst(.55f,.72f,w)*.8f); al=al*(1.f-.13f*du*sst(.3f,.5f,h));
     float day=sst(-.03f,.12f,nl); v3 lc=mix3(V(1.f,.38f,.14f),V(1.f,.90f,.78f),sst(.0f,.28f,nl)); 
     float cl=sst(.52f,.78f,fbm3(V(n.x*7.f+w,n.y*18.f,n.z*7.f)*1.6f,6)); v3 s=al*lc*(max(dot3(nn,sun),0.f)*day*3.0f)+al*V(.010f,.014f,.022f); s=mix3(s,lc*(max(nl,0.f)*2.3f*day)+V(.004f,.005f,.008f),cl*.55f);
     float vd=max(-dot3(n,rd),0.f); float at=pow(1-vd,3.2f); v3 ac=mix3(V(1.1f,.42f,.14f),V(.42f,.55f,.80f),sst(-.02f,.30f,nl)); s=mix3(s,ac*(1.5f*sst(-.16f,.16f,nl)),sat(at*.92f+.05f)); c=s; }

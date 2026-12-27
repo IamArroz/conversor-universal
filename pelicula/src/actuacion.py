@@ -82,8 +82,11 @@ def loc(xy,ru,l): a=np.radians(ru-90); return np.array([xy[0]+l[0]*cos(a)-l[1]*s
 AZUL,AMBAR,VERDE=(.20,.72,1.0),(1.,.28,.04),(.25,1.,.55)
 L=lambda p,t,s,e,c:dict(p=list(map(float,p)),t=list(map(float,t)),s=s,e=float(e),c=c)
 def ondas(ev,t,am=1.): return [(x,y,t-q,am*a) for q,x,y,a in ev if 0<t-q<4.5][-30:]
+_CB=[None,None]
 def proj(cam,W,H,x):
-    fw,r,u=cam_basis(cam['pos'],cam['tgt'],cam.get('roll',0)); d=np.asarray(x,float)-np.asarray(cam['pos'],float); z=d@fw; tx=np.tan(np.radians(cam['fov'])/2); return (.5+.5*(d@r)/(z*tx))*W,(.5-.5*(d@u)/(z*tx*H/W))*H,z
+    k=(*cam['pos'],*cam['tgt'],cam.get('roll',0),cam['fov'])
+    if _CB[0]!=k: _CB[:]=[k,(*cam_basis(cam['pos'],cam['tgt'],cam.get('roll',0)),np.asarray(cam['pos'],float),np.tan(np.radians(cam['fov'])/2))]
+    fw,r,u,p0,tx=_CB[1]; d=np.asarray(x,float)-p0; z=d@fw; return (.5+.5*(d@r)/(z*tx))*W,(.5-.5*(d@u)/(z*tx*H/W))*H,z
 def tiempos_de(s,d): # instantes clave de los personajes
     T=set(np.round(np.arange(0,d+1e-6,1/s['claves']),4))|{round(d-1/FPS,4)}
     for a,b,f in s.get('densos',[]): T={x for x in T if not a<x<b}|set(np.round(np.arange(max(a,0),min(b,d)+1e-6,1/f),4))

@@ -47,6 +47,8 @@ pads((D+12,D+19),47.0,3.1,.055,1300,.5,2.); M.pon(coro(D+24,2.9,.7,1.9,('u','o')
 # llegada: golpe en el agua, oidos taponados, pitido que se disuelve y burbujas
 pon(impacto(1.3,3.2,120,24),6.50,.95,.25,.2); pon(chapoteo(1.,3.2),6.50,1.05,.35,.2); pon(nube(1.9,190,120,1500,.30,lambda u:np.exp(-u*3.2),.9),6.55,.9,.3); pon(np.sin(2*pi*6150*q_(3.6))*np.exp(-q_(3.6)*1.1)*env(int(3.6*SR),.25,.4),6.62,.018)
 for k in range(9): pon(gota(None,1,rng.uniform(-.7,.7)),7.5+k*.26+.1*rng.random(),.09*np.exp(-k*.14),.5)
+# rayos del aro, sincronizados con la imagen
+arcos(pon,I['S2'],0,2.8,lambda x:float(np.clip(1-(x-1.0)/1.9,0,1)),0.,2000,7.,8.,na=12,g=.17,umbral=.75)
 # aro que se cierra
 q=q_(2.9); pon(pan(np.tanh(np.sin(2*pi*np.cumsum(92*2**(1.7*q/2.9))/SR)*(1.4+np.sin(2*pi*31*q))+flt(ruido(2.9),[900,5200],'band',1)*.5)*np.interp(q,[0,.1,2.3,2.75,2.9],[1,1,.55,.75,0])*.20,.02),6.6,.62,.3); pon(cristal(98,1.6,.5,0),9.38,.22,.8,.6); pon(fuga(.5,.25,0),9.36,.5,.4)
 # se incorpora: agua, tela, equipo

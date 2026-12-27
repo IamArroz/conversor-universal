@@ -99,6 +99,18 @@ def canto(d,m0,m1,m2,g=1): # criatura colosal: glissando con formantes y temblor
     return (s*.4+flt(ruido(d),[300,1400],'band',1)*.05)*np.sin(pi*u)**.8*g
 def buzz(d,g=1): q=q_(d); x=np.sign(np.sin(2*pi*100*q))*.3+np.sin(2*pi*100*q)*.4+.25*np.sin(2*pi*200*q+1)+flt(ruido(d),[2500,8000],'band',1)*.35*(np.sin(2*pi*100*q)>.6); return flt(x,6000)*g
 # ------------------------------------------------ espacio y master
+def chispa(g=1,p=0,d=.28,gr=1.): # arco electrico: chasquido, crepitar irregular y zumbido que se apaga
+    q=q_(d); n=len(q); k=(rng.random(n)<.0022*np.exp(-q*9)+.0002)*rng.uniform(-1,1,n); cr=np.convolve(k,np.exp(-np.arange(220)/28.)*np.sin(np.arange(220)*.9))[:n]; x=flt(ruido(d),[1400,9000],'band',1)*(np.exp(-q*70)*1.1+.16*np.exp(-q*14))+cr*1.5+np.sign(np.sin(2*pi*118*q))*np.exp(-q*17)*.13+np.sin(2*pi*np.cumsum(60+90*np.exp(-q*40))/SR)*np.exp(-q*26)*.5*gr; return pan(np.tanh(x*1.3)*np.minimum(q/.0006,1)*np.minimum((d-q)/.02,1),p)*g
+def arcos(pon,ini,t0,t1,fz,mundo0=0.,sem=1000,rt0=5.,rt1=7.,na=8,g=.2,umbral=.72): # mismos instantes que los rayos dibujados en marte.py
+    h2=lambda x,y:(np.sin(x*127.1+y*311.7)*43758.5453)%1.
+    for i in range(na):
+        rt=rt0+rt1*h2(i,1); k=int(np.floor((mundo0+t0)*rt+h2(i,2)*9))
+        while True:
+            at=(k-h2(i,2)*9)/rt-mundo0
+            if at>t1: break
+            r=np.random.default_rng(sem*i+k); r.random(); a=r.random()*2*pi
+            if at>=t0 and fz(at)>.03 and r.random()<umbral*.55: f=fz(at); pon(chispa(1,.75*np.cos(a),.16+.22*rng.random(),rng.random()),ini+at,g*f*(.35+.65*rng.random()),.28,.1)
+            k+=1
 def reverb(src,rt=((250,3.0),(1000,2.6),(4000,1.7),(9000,.8)),pre=.022,d=4.,sem=5):
     r=np.random.default_rng(sem); n=int(d*SR); q=np.arange(n)/SR; ir=np.zeros((n,2)); lo=40
     for f,t in rt: b=r.standard_normal((n,2)); ir+=flt(b,[lo,f],'band',1)*np.exp(-6.9*q/t)[:,None]; lo=f*.9

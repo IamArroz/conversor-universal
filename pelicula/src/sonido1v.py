@@ -36,5 +36,8 @@ pix_(20.3,((1750,1250,.08,'i'),(1750,1250,.08,'i'),(1750,1100,.14,'a')),1.1); pi
 # --- visor dorado: la mano lo baja cuando la luz ciega
 s7=I['S7']; pon(tela(.8,.9,-.2,90),s7+1.75,.36); pon(metal((420,890,1510),.18,.16,-.2,34),s7+2.46,.55,.2); pon(clic(1.,-.2),s7+2.53,.34,.3); pon(servo(1.0,290,150,.8,-.05),s7+2.56,.32,.15); pon(metal((290,690,1230,2040,3370),.45,.30,0,18),s7+3.54,.62,.3); pon(clic(.9,.1),s7+3.58,.36,.3); pon(fuga(.45,.5,0),s7+3.60,.26,.2); pon(tela(.8,.7,-.2,80),s7+3.7,.28)
 s8=I['S8']; pon(tela(.9,1.,0,110),s8+.45,.30); pon(arena(1.2,0),s8+.55,.35,.1)
+# --- rayos del astrolabio, sincronizados con la imagen; piedrecillas que se levantan
+arcos(pon,I['S6'],1.2,PL.DUR['S6'],lambda x:min(.35*np.clip((x-1.2)/2,0,1)+.75*np.clip((x-3)/3,0,1),1),0.,1000,g=.16); arcos(pon,I['S7'],0,PL.DUR['S7'],lambda x:.45,7.,1000,g=.10); arcos(pon,I['S8'],0,2.9,lambda x:1.,11.5,1000,na=14,g=.20)
+for k in range(46): at=I['S6']+3.2+3.6*rng.random()**.7 if k<30 else I['S8']+2.6*rng.random(); pon(pan(flt(ruido(.05),[900+2500*rng.random(),7000],'band',1)*np.exp(-q_(.05)*90),rng.uniform(-.8,.8)),at,.05+.05*rng.random(),.2)
 corto=reverb(X.env,((300,1.4),(1200,1.3),(5000,.9),(10000,.5)),.012,2.,3); ab=C([(0,1),(46.4,1),(46.55,0),(50,0)])[:,None]; sil=C([(0,1),(24.86,1),(24.93,.1),(25.03,.1),(25.04,1),(43.55,1),(43.62,.2),(43.71,.2),(43.72,1),(50,1)])[:,None]
 out,l=master(base*.92+(X.seco+corto*.55)*ab*sil,None,-14.); sf.write(sys.argv[2],out.astype(np.float32),SR,subtype='PCM_24'); print('LUFS',round(float(l),1),'pico',round(float(np.abs(out).max()),3)); L_=list(I.items())+[('fin',50.)]; print(' | '.join(f"{n} {20*np.log10(np.sqrt((out[int(a*SR):int(b*SR)]**2).mean())+1e-9):.1f}" for (n,a),(_,b) in zip(L_[:-1],L_[1:])))
