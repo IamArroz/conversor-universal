@@ -1,0 +1,4 @@
+src/*.so
+src/__pycache__/
+*.mp4
+*.wav
