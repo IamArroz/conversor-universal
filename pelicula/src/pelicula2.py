@@ -71,13 +71,17 @@ def personaje(n,t,W,rf=''):
         k=min(V)[1]; return instante(g(k),T[k],None,None,T[k]+1,None,T[k])
     return instante(a,T[i],T[i-1] if i>0 else None,b if j>i else None,T[j] if j>i else T[i]+1,T[j+1] if j+1<len(T) else None,t)
 # ------------------------------------------------------------ elementos
+def reparte(tx,mx=27): # lineas equilibradas, sin palabras sueltas al final
+    from itertools import combinations
+    w=tx.split()
+    for n in range(1,5):
+        C=[[' '.join(w[a:b]) for a,b in zip((0,)+c,c+(len(w),))] for c in combinations(range(1,len(w)),n-1)]; C=[q for q in C if max(map(len,q))<=mx]
+        if C: return min(C,key=lambda q:max(map(len,q))-min(map(len,q))-9*sum(l[-1] in '.,…' for l in q[:-1]))
+    return [tx]
 def subtitulos(out,n,t,W,H):
     for pl,a,b,tx in SUBS:
         if pl!=n or not a<t<b: continue
-        al=sm(a,a+.35,t)*(1-sm(b-.35,b,t)); px=int(W*.046); L_=['']
-        for w in tx.split():
-            if len(L_[-1])+len(w)+1>24 and L_[-1]: L_.append(w)
-            else: L_[-1]=(L_[-1]+' '+w).strip()
+        al=sm(a,a+.35,t)*(1-sm(b-.35,b,t)); px=int(W*.046); L_=reparte(tx)
         for i,l in enumerate(L_):
             m=texto(l,px,'SemiBold',W*.0004); h,w=m.shape; x=(W-w)//2; y=int(H*.735+(i-(len(L_)-1)/2)*px*1.32)-h//2; q=26; sh=cv2.GaussianBlur(np.pad(m,q),(0,0),W*.0038); S=np.s_[y-q:y+h+q,x-q:x+w+q]; r=out[S].astype(np.float32); r*=1-np.clip(sh*1.15,0,.66)[...,None]*al; k=np.pad(m,q)[...,None]*al; out[S]=np.clip(r*(1-k)+np.array([248,246,240],np.float32)*k,0,255)
 MB=np.random.default_rng(17).random((420,3)); MS=np.random.default_rng(18).random((420,4))
