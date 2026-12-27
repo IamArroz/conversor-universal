@@ -7,8 +7,18 @@ D=os.path.dirname(os.path.abspath(__file__)); fp=C.POINTER(C.c_float); L=C.CDLL(
 p=lambda a:a.ctypes.data_as(fp)
 L.limpia.argtypes=[fp,fp,fp,C.c_int,C.c_int]
 UMB=.3   # alfa minimo para fiarse del vector propio: conserva correas y antenas finas
+DOF=False   # plano con profundidad de campo: los bordes desenfocados se tratan como parte del objeto cercano
+def bordes_dof(V,Z,A):
+    """con desenfoque, profundidad y vector son ruido en la franja del borde: se toman del interior limpio mas proximo, con preferencia por lo que esta delante"""
+    m=(A[...,3]>.02)&(Z<1e6); z=np.where(m,Z,0).astype(np.float32); k=np.ones((5,5),np.uint8); hi=cv2.dilate(z,k); lo=cv2.erode(np.where(m,Z,1e9).astype(np.float32),k); puro=m&(hi-lo<.012*lo+.004); puro=cv2.erode(puro.astype(np.uint8),np.ones((3,3),np.uint8))>0
+    if not puro.any() or puro[m].mean()>.995: return V,Z
+    w=puro.astype(np.float32); g=lambda q:cv2.blur(q,(121,121)); med=g(z*w)/np.maximum(g(w),1e-4); fr=puro&(z<med*.985); at=puro&~fr; b=m&~puro
+    if not at.any(): return V,Z
+    da,ia=distance_transform_edt(~at,return_indices=True); y,x=ia[0],ia[1]
+    if fr.any(): df,jf=distance_transform_edt(~fr,return_indices=True); u=(df<=1.7*da+5)&(df<70); y=np.where(u,jf[0],y); x=np.where(u,jf[1],x)
+    V=V.copy(); Z=Z.copy(); V[b]=V[y[b],x[b]]; Z[b]=Z[y[b],x[b]]; return V,np.ascontiguousarray(Z)
 @lru_cache(maxsize=6)
-def clave(fn):
+def clave(fn,dof=False):
     c=leer_capas(fn); g=lambda s:next(v for k,v in c.items() if s in k and 'Noisy' not in k); A=np.stack([g('Combined#'+q) for q in 'RGBA'],-1); al=A[...,3]; m=al>.004
     if not m.any(): return None
     ys,xs=np.where(m.any(1))[0],np.where(m.any(0))[0]; H,W=al.shape; e=12; y0,y1,x0,x1=max(ys[0]-e,0),min(ys[-1]+e+1,H),max(xs[0]-e,0),min(xs[-1]+e+1,W); S=np.s_[y0:y1,x0:x1]
@@ -16,6 +26,7 @@ def clave(fn):
     # en los bordes (alfa parcial) el vector no es fiable: se copia del interior mas cercano
     ok=(A[...,3]>UMB)&(Z<1e6)&np.isfinite(V).all(-1); 
     if ok.any(): i=distance_transform_edt(~ok,return_distances=False,return_indices=True); V=V[i[0],i[1]]; Z=np.ascontiguousarray(Z[i[0],i[1]])
+    if dof: V,Z=bordes_dof(V,Z,A)
     A=np.ascontiguousarray(np.nan_to_num(A)); V=np.ascontiguousarray(V,np.float32); Z=np.ascontiguousarray(Z,np.float32).copy(); L.limpia(p(A),p(V),p(Z),A.shape[1],A.shape[0])
     return dict(A=A,ant=np.stack([V[...,0],-V[...,1]],-1),sig=np.stack([-V[...,2],V[...,3]],-1),Z=Z,caja=(y0,y1,x0,x1),HW=(H,W))   # px, y hacia abajo
 def cuad(ant,sig,t_1,t1,t): # parabola por (t_1,ant),(0,0),(t1,sig)
@@ -27,7 +38,7 @@ def sin_motas(O,HW): # quita fragmentos sueltos de pocos pixeles que deja el rep
     if m.any(): q=cv2.dilate(m[E].astype(np.uint8),np.ones((3,3),np.uint8))>0; g=cv2.dilate(((E>0)&~m[E]).astype(np.uint8),np.ones((3,3),np.uint8))>0; O[q&~g]=0
     return O
 def instante(fA,tA,tAp,fB,tB,tBn,t): # tAp: clave anterior a A ; tBn: posterior a B (o None)
-    a=clave(fA) if fA and os.path.exists(fA) else None; b=clave(fB) if fB and os.path.exists(fB) else None
+    a=clave(fA,DOF) if fA and os.path.exists(fA) else None; b=clave(fB,DOF) if fB and os.path.exists(fB) else None
     if a is None and b is None: return None
     if t-tA<1e-5 or b is None: return (a['A'],a['caja'],a['HW']) if a and t-tA<(tB-tA)*.5+1e-5 else None
     if a is None: return (b['A'],b['caja'],b['HW']) if tB-t<(tB-tA)*.5 else None

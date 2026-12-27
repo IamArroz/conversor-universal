@@ -8,6 +8,7 @@ CAP=os.environ.get('ECO_CAP','planos2'); PL=importlib.import_module(CAP); global
 import pelicula as P1, sombra as SB, marte as MT
 from pelicula import disco, gauss, bokeh, pega, texto
 dims=lambda W:(W,int(round(W*16/9/2))*2)   # vertical
+import inter as IT
 from inter import instante
 arg=lambda k,d: type(d)(sys.argv[sys.argv.index(k)+1]) if k in sys.argv else d
 OUT=os.environ.get('ECO_OUT2','/tmp/eco_out2')+'/'+CAP; NT=1
@@ -44,7 +45,7 @@ def trabajos():
             s=S[i]; cam=s['cam']; A_,B_=(dims(int(W*.40)//2*2) if rf else (RW,RH)); fw,r,u=cam_basis(cam['pos'],cam['tgt'],cam.get('roll',0)); p=np.asarray(cam['pos'],float)
             if rf: p,fw,u=espejo(cam)
             x0,y0,x1,y1=caja(s,A_,B_,rf); f=dict(out=fclave(W,n,i,'r' if rf else ''),cam=p,fwd=fw,up=u,tanx=float(np.tan(np.radians(cam['fov'])/2)),crop=[max(x0-3,0)/A_,1-min(y1+3,B_)/B_,min(x1+3,A_)/A_,1-max(y0-3,0)/B_])
-            for k in('noa','viejo','pix','exp_noa','exp_viejo','oculta','cl_noa','cl_viejo','baliza','limpio','ojo','luces','sunE'): 
+            for k in('noa','viejo','pix','exp_noa','exp_viejo','oculta','cl_noa','cl_viejo','alta_viejo','baja_viejo','baliza','limpio','ojo','luces','sunE'): 
                 if k in s: f[k]=s[k]
             if 'foco' in s and not rf: f['dof']=list(s['foco'])
             if s['hd']=='pf': f['hdri']=f'{OUT}/hdri/{n}_{i:03d}.hdr'
@@ -151,7 +152,7 @@ def fotograma(fr,W,barras=True):
         if r>1: hdr=cv2.resize(hdr,(W,H),interpolation=cv2.INTER_CUBIC if r==2 else cv2.INTER_LINEAR); hdr=np.maximum(hdr,0)
         if CAP=='planos1v': MT.portal1(hdr,dep,s,n,t,W,H); MT.polvo_pasos(hdr,PL,s,n,t,W,H,False)
         if s.get('rocas'): P1.S6P=PL.S6P; P1.rocas(hdr,dep,s,W,H)
-        q=personaje(n,t,W) if 'noa' in s or 'viejo' in s else None
+        IT.DOF='foco' in s; q=personaje(n,t,W) if 'noa' in s or 'viejo' in s else None
         if q is not None:
             A,(y0,y1,x0,x1),(h0,w0)=q; k=W/w0; A=A.copy(); A[...,:3]=np.minimum(A[...,:3],40)*p.exposure
             if k>1.01: A=cv2.GaussianBlur(A,(0,0),.45); A=np.maximum(cv2.resize(A,None,fx=k,fy=k,interpolation=cv2.INTER_CUBIC),0)

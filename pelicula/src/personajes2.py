@@ -411,7 +411,7 @@ def main(jf):
             a.energy=d['e'] if d else 0; o.hide_render=not d
             if d: a.color=d['c']; a.size=d['s']; o.location=d['p']; o.rotation_euler=(Vector(d['p'])-Vector(d['t'])).to_track_quat('Z','Y').to_euler()
         for n in('noa','viejo'):
-            if n in G: q=f.get('cl_'+n,(1.0 if n=='noa' else 0)); G[n].caraluz.energy=.62*q; G[n].caraluz2.energy=.16*q; G[n].lampM.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=5*q
+            if n in G: q=f.get('cl_'+n,(1.0 if n=='noa' else 0)); G[n].caraluz.energy=.62*q*f.get('alta_'+n,1.); G[n].caraluz2.energy=.16*q*f.get('baja_'+n,1.); G[n].lampM.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=5*q
             if n=='viejo' and n in G:
                 G[n].M['lamp'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=9*f.get('cl_viejo',0); G[n].M['bal'].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=16*f.get('baliza',1)
                 for k,(o,sz) in enumerate(G[n].musgo): q=1-min(max(f.get('limpio',0)*1.35-(k*.618%1)*.35,0),1); o.scale=(q,)*3; o.hide_render=q<.03
