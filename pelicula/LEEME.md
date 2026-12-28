@@ -19,6 +19,7 @@ Vertical 9:16 · 2160×3840 · 120 fps · 50 s por capítulo · sonido 48 kHz es
 | Parches | `src/parches.py`, `src/retocar2.sh` | donde interpolar no acierta (el párpado de PIX, una mano que cruza muy deprisa ante el casco) se calcula ese trozo de imagen en cada fotograma y se pega encima; `retocar2.sh` rehace solo esos fotogramas en tramos ya montados |
 | Sombras | `src/sombra.py`, `src/sombra.cpp` | la malla posada se proyecta desde el sol y desde el astrolabio en cada fotograma; penumbra según la distancia y oclusión de contacto en arena y agua |
 | Composición | `src/pelicula2.py` | reflejos, polvo, rocas, bloom, grano, rótulos |
+| Revisión | `src/tiembla.py` | compara cada fotograma del vídeo con el que se obtiene moviendo sus vecinos y lista los instantes que no encajan |
 | Sonido | `src/sintesis.py`, `src/sonido1.py`, `src/sonido2.py` | música y efectos programados, sincronizados con pisadas, gestos e impacto; admite una biblioteca de efectos grabados: carpeta `ECO_SONIDOS` con `respira`, `arena_0…`, `agua_0…`, `arrastre_0…`, `meteoro`, `explosion`, `piedra`, `viento`, `visor`, `oceano`, `noa` y `noa2` (wav o mp3); lo que falte se sintetiza |
 | Narración | `GUIONES.md`, `src/voces.py`, `src/narrador.py` | voz de ElevenLabs colocada frase a frase; la música cede sitio al hablar; −14 LUFS |
 

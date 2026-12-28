@@ -84,11 +84,12 @@ def trabajos_parches():
     """trabajos de Blender de los parches (parches.py): un trozo pequeno por fotograma, sin vectores"""
     W=arg('--w',2160); spp=arg('--spp',10); solo=arg('--planos',''); JD=f'{OUT}/jobs{W}'+arg('--dir','p'); os.makedirs(JD,exist_ok=True); [os.remove(q) for q in glob.glob(JD+'/*.json')]
     for n,d in PLANOS[:-1]:
-        if solo and n not in solo.split(','): continue
+        if (solo and n not in solo.split(',')) or 'noa' not in FN[n](.01) and 'viejo' not in FN[n](.01): continue
         s0=FN[n](d*.5); RW,RH=dims(int(W*.5*s0.get('escala',1))//2*2); oc=s0.get('oculta',[]); est=f'{OUT}/hdri/{s0["hd"]}.hdr'; L=[]; hechos=0
+        par=PA.parpadea(FN[n],claves(n,W)[0])
         for k in range(int(round(d*120))):
             t=k/120; s=FN[n](t); mapa=f'{OUT}/hdri/{n}_{int(round(t*12000)):06d}.hdr'
-            for z,(P,h) in PA.zonas(CAP,n,t,s,RW,RH).items():
+            for z,(P,h) in PA.zonas(CAP,n,t,s,RW,RH,par(t)).items():
                 c=PA.recorte(P,h,RW,RH); out=fclave(W,n,t,'_'+z)
                 if c[2]-c[0]<20 or c[3]-c[1]<20: continue
                 if os.path.exists(out): hechos+=1; continue
