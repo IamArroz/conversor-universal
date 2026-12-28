@@ -34,7 +34,7 @@ pip install -r requisitos.txt        # Python 3.13
 ./hacer.sh planos2                   # capítulo 2
 ```
 
-En procesadores sin AVX-512: `ISPC_TARGET=avx2-i32x8`. Con 4 núcleos y sin GPU cada capítulo tarda entre cuatro y siete horas: la mayor parte son las poses de los primeros planos. Todo es reanudable: si se corta, el mismo comando sigue donde estaba.
+En procesadores sin AVX-512: `ISPC_TARGET=avx2-i32x8`. Con 4 núcleos y sin GPU cada capítulo tarda entre cuatro y siete horas: la mayor parte son las poses de los primeros planos. Todo es reanudable: si se corta, el mismo comando sigue donde estaba. Si entre medias cambia la actuación, `pelicula2.py jobs` detecta las poses que ya no encajan (`firma_*.json`) y las rehace, para que el personaje no tiemble al pasar de una tanda a otra.
 Vista previa: `cd src && ECO_CAP=planos2 python pelicula2.py foto 700,2400 hoja.jpg --w 540`
 
 ## Siguiente capítulo
