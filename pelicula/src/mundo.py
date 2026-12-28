@@ -84,8 +84,13 @@ def suelo_horneado():
             _sue.append(np.load(fn,mmap_mode='r'))
     return [q.ctypes.data_as(C.POINTER(C.c_uint32)) for q in _sue]
 def nrm(v): v=np.asarray(v,float); return v/np.linalg.norm(v)
-def cam_basis(pos,tgt,roll=0):
-    fw=nrm(np.subtract(tgt,pos)); r=nrm(np.cross(fw,[0,0,1])); u=np.cross(r,fw); c,s=np.cos(roll),np.sin(roll); return fw,c*r+s*u,-s*r+c*u
+_CB={}
+def cam_basis(pos,tgt,roll=0): # recuerda las ultimas camaras: se consulta por cada mota de polvo
+    k=(*map(float,pos),*map(float,tgt),float(roll)); b=_CB.get(k)
+    if b is None:
+        if len(_CB)>99: _CB.clear()
+        fw=nrm(np.subtract(tgt,pos)); r=nrm(np.cross(fw,[0,0,1])); u=np.cross(r,fw); c,s=np.cos(roll),np.sin(roll); b=_CB[k]=(fw,c*r+s*u,-s*r+c*u); [q.setflags(write=False) for q in b]
+    return b
 def setv(a,v): 
     for k,x in enumerate(v): a[k]=float(x)
 def params(W,H,cam,**k):

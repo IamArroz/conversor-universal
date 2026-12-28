@@ -106,8 +106,8 @@ def polvo_pasos(img,PL,s,n,t,W,H,delante):
             an*=6.28; q=np.array([b[0]+cos(an)*(.05+.34*v*(1-exp(-2.6*a)))+.30*a*(.6+.4*v),b[1]+sin(an)*(.05+.34*v*(1-exp(-2.6*a)))+.09*a,g+.015+(.05+.24*up)*(1-exp(-2.2*a))]); X,Y,z=proj(s['cam'],W/4,H/4,q)
             if z<.4: continue
             _mancha(I,X,Y,max((.030+.13*sz*a**.5+.05*a)*W/4/(2*z*tx),.5),.115*(1-a/1.6)**1.4*min(1,a*14)*(.5+sz)); hay=True
-    if not hay: return
-    I=cv2.resize(I,(W,H),interpolation=cv2.INTER_CUBIC); I=np.clip(I,0,.75)[...,None]; fw,_,_=cam_basis(s['cam']['pos'],s['cam']['tgt']); mu=max(float(fw@nrm([-.80,.56,.205])),0); col=np.array([1.02,.55,.30],np.float32)*(.62+1.0*mu**2); img*=1-I; img+=I*col
+    if not hay or not I.any(): return
+    f_,c_=np.flatnonzero(I.any(1)),np.flatnonzero(I.any(0)); f0,f1,c0,c1=max(f_[0]-3,0),min(f_[-1]+4,I.shape[0]),max(c_[0]-3,0),min(c_[-1]+4,I.shape[1]); I=cv2.resize(I[f0:f1,c0:c1],None,fx=4,fy=4,interpolation=cv2.INTER_CUBIC); I=np.clip(I,0,.75)[...,None]; img=img[f0*4:f1*4,c0*4:c1*4]; fw,_,_=cam_basis(s['cam']['pos'],s['cam']['tgt']); mu=max(float(fw@nrm([-.80,.56,.205])),0); col=np.array([1.02,.55,.30],np.float32)*(.62+1.0*mu**2); img*=1-I; img+=I*col
 # ------------------------------------------------------------ portal
 def _rayo(r,a,b,am,n=5): # desplazamiento del punto medio en 3D
     P=np.array([a,b],float)

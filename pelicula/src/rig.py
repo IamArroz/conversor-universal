@@ -34,7 +34,9 @@ def hombrera(P,s,k=.55): # la hombrera sigue solo una parte del giro del brazo, 
 def pierna(P,s,tob,polo,Rpie): # coloca el tobillo en 'tob' (mundo) y orienta el pie
     R,p=mundo(P,'pelvis'); h=p+R@np.asarray(AST['cadera'+s][1]); a,b,G=ik2(R,h,tob,L1P,L2P,polo,-1); P['cadera'+s]={'r':a}; P['rodilla'+s]={'r':b}; P['pie'+s]={'r':ieul(G.T@Rpie)}
 def brazo(P,s,mun,polo,Rmano=None): # coloca la muneca
-    R,p=mundo(P,'pecho'); h=p+R@np.asarray(P.get('hombro'+s,{}).get('l',AST['hombro'+s][1])); a,b,G=ik2(R,h,mun,L1A,L2A,polo,1); l=P.get('hombro'+s,{}).get('l'); P['hombro'+s]={'r':a,'l':l} if l else {'r':a}; P['codo'+s]={'r':b}
+    R,p=mundo(P,'pecho'); h=p+R@np.asarray(P.get('hombro'+s,{}).get('l',AST['hombro'+s][1])); mun=np.asarray(mun,float); v=mun-h; dm=float(np.linalg.norm(v)); L=L1A+L2A; a0,a1=.985*L,.0145*L
+    if dm>a0: mun=h+v*(a0+a1*(1-np.exp(-(dm-a0)/a1)))/dm      # el codo se estira frenando, nunca se bloquea de golpe
+    a,b,G=ik2(R,h,mun,L1A,L2A,polo,1); l=P.get('hombro'+s,{}).get('l'); P['hombro'+s]={'r':a,'l':l} if l else {'r':a}; P['codo'+s]={'r':b}
     if Rmano is not None: P['mano'+s]={'r':ieul(G.T@Rmano)}
 def mezcla(A,B,k): # interpola dos poses (angulos por el camino corto via matrices + slerp)
     if k<=0: return A

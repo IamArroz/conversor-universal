@@ -9,10 +9,12 @@ import pelicula as P1, sombra as SB, marte as MT
 from pelicula import disco, gauss, bokeh, pega, texto
 dims=lambda W:(W,int(round(W*16/9/2))*2)   # vertical
 import inter as IT
+from ritmo import completa
 from inter import instante
 arg=lambda k,d: type(d)(sys.argv[sys.argv.index(k)+1]) if k in sys.argv else d
 OUT=os.environ.get('ECO_OUT2','/tmp/eco_out2')+'/'+CAP; NT=1
-fclave=lambda W,n,i,r='':f'{OUT}/pers{W}/{n}_{i:03d}{r}.exr'
+fclave=lambda W,n,t,r='':f'{OUT}/pers{W}/{n}_{int(round(t*12000)):06d}{r}.exr'      # el nombre es el instante (centesimas de fotograma)
+findice=lambda W,n:f'{OUT}/pers{W}/{n}.json'      # instante -> [t, clave anterior, clave siguiente] con las que se calcularon sus vectores
 J=lambda o:json.loads(json.dumps(o,default=lambda q:np.asarray(q).tolist()))
 LUZMUNDO=('mode','time','trees','med','planetDir','planetR','aurora','tun','exposure','gate','dust','ringC','ringRot','ringVis','ringA','ringOn','portal','smoke','smokeOn')
 def puntos(s): # articulaciones visibles + holgura, para recortar el render
@@ -37,14 +39,16 @@ def trabajos():
         if not solo or os.path.basename(q).split('_')[0] in solo.split(','): os.remove(q)
     for n,d in PLANOS[:-1]:
         if (solo and n not in solo.split(',')) or 'noa' not in FN[n](.01) and 'viejo' not in FN[n](.01): continue
-        T=tiempos(n); S=[FN[n](t) for t in T]; s0=FN[n](d*.5); RW,RH=dims(int(W*.5*s0.get('escala',1))//2*2);  oc=s0.get('oculta',[])
+        ya=json.load(open(findice(W,n))) if os.path.exists(findice(W,n)) else {}; ya={k:v for k,v in ya.items() if os.path.exists(fclave(W,n,v[0]))}; vista=ralo>1 or '--en' in sys.argv; T=tiempos(n)
+        if ya and not vista: q=[v[0] for v in ya.values()]; T=completa(FN[n],sorted({*q,*[x for x in T if min(abs(x-y) for y in q)>.07 or x in(T[0],T[-1])]}),FN[n](.01).get('salto',56))      # se aprovecha lo ya hecho
+        S=[FN[n](t) for t in T]; s0=FN[n](d*.5); RW,RH=dims(int(W*.5*s0.get('escala',1))//2*2);  oc=s0.get('oculta',[])
         def hp(s): k='noa' if 'noa' in s and 'noa' not in oc else 'viejo'; R_,p=RG.mundo(s[k],'cabeza'); return tuple(p+R_@np.array([0,.02,.148]))
         est=f'{OUT}/hdri/{s0["hd"]}.hdr'
         if s0['hd']!='pf' and (not os.path.exists(est) or s0['hd']==n): hdri(est,hp(s0),threads=4,**{k:v for k,v in s0['world'].items() if k in LUZMUNDO})
         def cuadro(i,rf):
             s=S[i]; cam=s['cam']; A_,B_=(dims(int(W*.40)//2*2) if rf else (RW,RH)); fw,r,u=cam_basis(cam['pos'],cam['tgt'],cam.get('roll',0)); p=np.asarray(cam['pos'],float)
             if rf: p,fw,u=espejo(cam)
-            x0,y0,x1,y1=caja(s,A_,B_,rf); f=dict(out=fclave(W,n,i,'r' if rf else ''),cam=p,fwd=fw,up=u,tanx=float(np.tan(np.radians(cam['fov'])/2)),crop=[max(x0-3,0)/A_,1-min(y1+3,B_)/B_,min(x1+3,A_)/A_,1-max(y0-3,0)/B_])
+            x0,y0,x1,y1=caja(s,A_,B_,rf); f=dict(out=fclave(W,n,T[i],'r' if rf else ''),cam=p,fwd=fw,up=u,tanx=float(np.tan(np.radians(cam['fov'])/2)),crop=[max(x0-3,0)/A_,1-min(y1+3,B_)/B_,min(x1+3,A_)/A_,1-max(y0-3,0)/B_])
             for k in('noa','viejo','pix','exp_noa','exp_viejo','oculta','cl_noa','cl_viejo','alta_viejo','baja_viejo','baliza','limpio','ojo','luces','sunE'): 
                 if k in s: f[k]=s[k]
             if 'foco' in s and not rf: f['dof']=list(s['foco'])
@@ -62,15 +66,33 @@ def trabajos():
                     for i in range(max(q[0]-1,0),min(q[-1]+2,len(T))): f=cuadro(i,rf); f['fantasma']=i not in q; L_.append(f)
                 else: L_=[cuadro(i,rf) for i in q]
                 json.dump(dict(res=list(dims(int(W*.40)//2*2)) if rf else [RW,RH],spp=max(spp-3,4) if rf else s0.get('spp',spp),hdri=L_[0].get('hdri',est),mundoE=s0.get('mundoE',2.3 if s0['world'].get('mode',0)==2 else 1),sun=list(map(float,SOL['dir'])),sunCol=list(SOL['col']),sunE=SOL['E'] if s0['world'].get('mode',0)!=3 else 0,noa='noa' in s0 and 'noa' not in oc,viejo='viejo' in s0,pix='pix' in s0 and 'pix' not in oc,frames=L_),open(f'{JD}/{n}_{"r" if rf else "a"}{c:02d}.json','w'))
-        print(n,len(ii),'claves',RW,'+reflejo' if s0.get('refl') else '',flush=True)
+        for i in ii: ya.setdefault(f'{int(round(T[i]*12000)):06d}',[T[i],None if vista or i==0 else T[i-1],None if vista or i==len(T)-1 else T[i+1]])
+        json.dump(ya,open(findice(W,n),'w')); print(n,len(ii),'claves',sum(not os.path.exists(fclave(W,n,T[i])) for i in ii),'por hacer',RW,'+reflejo' if s0.get('refl') else '',flush=True)
 _T={}
+def claves(n,W): # poses disponibles: (instantes, [anterior, siguiente], ancho)
+    if (n,W) not in _T:
+        for w in(W,2160):
+            q=sorted(v for v in json.load(open(findice(w,n))).values() if os.path.exists(fclave(w,n,v[0]))) if os.path.exists(findice(w,n)) else []
+            if q: break
+        _T[n,W]=(np.array([v[0] for v in q]),q,w)
+    return _T[n,W]
+_CS={}
+def cascos(n,t,rf=''): # donde cae cada casco en pantalla: (x, y, radio) en fraccion del ancho
+    if rf: return ()
+    if (n,t) not in _CS:
+        if len(_CS)>40: _CS.clear()
+        s=FN[n](t); o=[]
+        for k in('noa','viejo'):
+            if k in s and k not in s.get('oculta',[]): R_,p=RG.mundo(s[k],'cabeza'); x,y,z=proj(s['cam'],1.,16/9,p+R_@np.array([0,.0,.150])); (o.append((round(float(x),5),round(float(y),5),round(float(.150/(2*z*np.tan(np.radians(s['cam']['fov'])/2))),5))) if z>.3 else None)
+        _CS[n,t]=tuple(o)
+    return _CS[n,t]
 def personaje(n,t,W,rf=''):
-    T=_T.setdefault(n,tiempos(n)); i=int(np.clip(np.searchsorted(T,t+1e-6)-1,0,len(T)-1)); j=min(i+1,len(T)-1); g=lambda k:next((q for q in(fclave(W,n,k,rf),fclave(2160,n,k,rf)) if os.path.exists(q)),None); a,b=g(i),g(j)
-    if a is None or (b is None and t-T[i]>1e-4):   # vista previa: clave mas cercana
-        V=[(abs(T[k]-t),k) for k in range(len(T)) if g(k)]; 
-        if not V or min(V)[0]>(.6 if W<2000 else .05): return None
-        k=min(V)[1]; return instante(g(k),T[k],None,None,T[k]+1,None,T[k])
-    return instante(a,T[i],T[i-1] if i>0 else None,b if j>i else None,T[j] if j>i else T[i]+1,T[j+1] if j+1<len(T) else None,t)
+    T,q,w=claves(n,W)
+    if not len(T): return None
+    i=int(np.clip(np.searchsorted(T,t+1e-6)-1,0,len(T)-1)); j=min(i+1,len(T)-1); g=lambda k:fclave(w,n,T[k],rf)
+    if t<T[0]-1e-6 or T[j]-T[i]>.26 or (j==i and t-T[i]>.06) or q[i][1:]==[None,None]:   # vista previa: la clave mas cercana
+        k=int(np.abs(T-t).argmin()); return instante(g(k),T[k],(None,None),None,T[k]+1,(None,None),T[k],cascos(n,T[k],rf)) if abs(T[k]-t)<(.6 if W<2000 else .05) else None
+    return instante(g(i),T[i],q[i][1:],g(j) if j>i else None,T[j] if j>i else T[i]+1,q[j][1:],t,cascos(n,T[i],rf),cascos(n,T[j],rf))
 # ------------------------------------------------------------ elementos
 def reparte(tx,mx=27): # lineas equilibradas, sin palabras sueltas al final
     from itertools import combinations
@@ -99,19 +121,19 @@ def luciernagas(s,W,H,t):
 def salpica(img,s,n,t,W,H): # gotas balisticas en cada pisada
     E_=[]
     if CAP!='planos2': return
-    if n=='S4': E_=[(q-4*TP,x,yy+40-V*4*TP,1.) for q,p,yy,x in pisadas(0,t+4*TP)]+[(q,x,y,1.15) for q,x,y in PL.FANT]
+    if n=='S4': E_=[(q-4*TP,x,yy+40-V*4*TP,1.) for q,p,yy,x in pisadas(0,t+4*TP)]+[(q,x,y,1.15,(1.25,.62,.16)) for q,x,y in PL.FANT]   # las ajenas, en ambar
     if n=='S6': E_=[(q-2*TP,x+32.6,yy+174.5-V*2*TP,.8) for q,p,yy,x in pisadas(0,t+2*TP)]
     if n=='S2': E_=[(-.03,0,-.1,2.2),(-.03,.2,.3,1.4),(1.52,.24,.4,.5),(3.04,.12,-.42,.4),(3.76,.11,.1,.6)]
     b=None
-    for i,(t0,x,y,am) in enumerate(E_):
-        a=t-t0
+    for i,(t0,x,y,am,*co) in enumerate(E_):
+        a=t-t0; co=co[0] if co else (.25,.95,1.15)
         if not 0<a<.75: continue
         r=np.random.default_rng(int(1000+t0*97+i)); 
         if b is None: b=np.zeros((H//2,W//2,3),np.float32)
         for k in range(int(26*am)):
             an=r.random()*6.28; vh=(.25+.9*r.random())*am**.5; vz=(.5+1.5*r.random())*am**.5; p=np.array([x+cos(an)*(.06+vh*a),y+.05+sin(an)*(.09+vh*a),.01+vz*a-3.6*a*a])
             if p[2]<0: continue
-            X,Y,z=proj(s['cam'],W/2,H/2,p); sz=(.0030+.0050*r.random()**2)*W/2/(2*z*np.tan(np.radians(s['cam']['fov'])/2)); f=(1-a/.75); disco(b,X,Y,max(sz,.5*W/2160+.3),np.array([.25,.95,1.15])*f*(.35+.9*r.random())*min(1,sz/(.5*W/2160+.3)))
+            X,Y,z=proj(s['cam'],W/2,H/2,p); sz=(.0030+.0050*r.random()**2)*W/2/(2*z*np.tan(np.radians(s['cam']['fov'])/2)); f=(1-a/.75); disco(b,X,Y,max(sz,.5*W/2160+.3),np.array(co)*f*(.35+.9*r.random())*min(1,sz/(.5*W/2160+.3)))
     if b is not None: img+=cv2.resize(b,(W,H),interpolation=cv2.INTER_LINEAR)
 def titulo(t,W,H,blanco=False):
     tx1,tin=TITULO; im=np.zeros((H,W,3),np.float32); w,h=W*2,H*2; g=np.zeros((h,w),np.uint8); k=w/1080.; cy=h*.420; Rr=100*k; th=max(1,int(8.5*k)); A=cv2.LINE_AA; X=[w/2-318*k,w/2,w/2+318*k]; t0=.45 if blanco else .55; e=ease(t0,t0+1.0,t); hz=int(H*.560)

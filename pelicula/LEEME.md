@@ -13,9 +13,9 @@ Vertical 9:16 · 2160×3840 · 120 fps · 50 s por capítulo · sonido 48 kHz es
 | Mundos | `src/mundo.ispc`, `src/mundo.py` | trazador de rayos propio, vectorizado con ISPC |
 | Noa | `src/humano.py`, `src/humano_bl.py` | humana sintética de MakeHuman (CC0): piel fotográfica, dispersión bajo la piel, córnea, pelo por hebras, unidades de acción facial |
 | Trajes y PIX | `src/personajes2.py` | modelado y materiales en Blender / Cycles |
-| Actuación | `src/actuacion.py`, `src/rig.py` | cinemática inversa, marcha con apoyos fijos, mirada, parpadeo, gestos |
+| Actuación | `src/actuacion.py`, `src/rig.py` | cinemática inversa, mirada, parpadeo, gestos; marcha con apoyos fijos y curvas de muslo y rodilla humanas en el aire; la pelvis anticipa el desnivel del terreno |
 | Guion técnico | `src/planos1v.py`, `src/planos2.py` | cámaras, luces y acciones, un `def S1…` por plano |
-| 120 fps | `src/inter.cpp`, `src/inter.py` | poses clave + vectores de movimiento + profundidad |
+| 120 fps | `src/ritmo.py`, `src/inter.cpp`, `src/inter.py` | poses clave repartidas según el movimiento (hasta 60 por segundo donde es rápido) + vectores de movimiento + profundidad |
 | Sombras | `src/sombra.py`, `src/sombra.cpp` | la malla posada se proyecta desde el sol y desde el astrolabio en cada fotograma; penumbra según la distancia y oclusión de contacto en arena y agua |
 | Composición | `src/pelicula2.py` | reflejos, polvo, rocas, bloom, grano, rótulos |
 | Sonido | `src/sintesis.py`, `src/sonido1.py`, `src/sonido2.py` | música y efectos programados, sincronizados con pisadas, gestos e impacto; admite una biblioteca de efectos grabados (`ECO_SONIDOS`) |

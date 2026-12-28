@@ -55,7 +55,7 @@ def marcha_son(n,A,g):
         tt=min(max(at,.01),PL.DUR[n]-.02); s=PL.FN[n](tt); w_=PL.RG.mundo(s['noa'],'pie'+pie)[1]; p,gg=donde(n,tt,w_); d=float(np.linalg.norm(np.asarray(w_)-s['cam']['pos'])); gg=gg**.8
         pon(paso(.9+.2*rng.random(),p,fu,d),I[n]+at-.012,g*gg*(.45+.55*fu),.08); pon(tela(.36,.8,p*.6,90),I[n]+at+.18,.30*g*gg); pon(metal((640+90*rng.random(),1180,2050,3300),.14,.06,p*.5,42),I[n]+at+.03,.9*g*gg*fu,.15); pon(tela(.16,.7,p*.5,140),I[n]+at+.02,.20*g*gg*fu)
 reg=lambda n,off:[(q0-off,pie,None,1.) for q0,pie,y,x in PL.pisadas(0,off+PL.DUR[n]+1) if -.02<q0-off<PL.DUR[n]-.05]
-marcha_son('S2',reg('S2',4*TP),1.05); marcha_son('S3',reg('S3',PL.OF3),.80)
+marcha_son('S2',reg('S2',4*TP),.76); marcha_son('S3',reg('S3',PL.OF3),.80)
 marcha_son('S6',[(.012,'L',None,1.),(TP,'R',None,1.),(2.06*TP,'L',None,.62),(3.16*TP,'R',None,.34)],.95)      # frena en dos pasos
 # ================================================================ NOA: respiracion y traje
 RE=[(muestra('respira',a,b),e) for a,b,e in((.18,1.62,1),(1.74,3.52,0),(4.38,5.60,1),(5.86,7.22,0),(7.74,8.92,1),(9.10,10.34,0))] if muestra('respira') is not None else []
