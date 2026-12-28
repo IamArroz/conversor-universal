@@ -289,10 +289,10 @@ static inline float ringMarch(const uniform Params &P,v3 ro,v3 rd,float tmax,uni
   for(uniform int i=0;i<steps;i++){ v3 p=ro+rd*t; float s=ringSD(P,p); mn=min(mn,s); if(s<.0006f*t+.02f){ res=t; break; } t+=max(s,.05f); if(t>t1) break; }
   return res; }
 
-static inline float sunShadow(const uniform Params &P,const uniform float hm[],v3 p,uniform int steps,bool ring){
+static inline float sunShadow(const uniform Params &P,const uniform float hm[],v3 p,uniform int steps,bool ring,float t0=.8f){ // t0: a lo lejos se arranca pegado al suelo y con pasos finos, o el rayo se salta la cresta y deja dientes de luz
   v3 s=V(P.sun[0],P.sun[1],P.sun[2]); uniform float is=1.f/P.hmScale; uniform float hz=sqrt(1-P.sun[2]*P.sun[2]); uniform float den=max(.8f*hz-P.sun[2],.08f);
-  float t=.8f,r=1; 
-  for(uniform int i=0;i<steps;i++){ v3 q=p+s*t; float d=q.z-hBil(hm,P.hmN,is,q.x,q.y); if(d<-.15f){ r=0; break; } r=min(r,sat(.25f+55.f*d/t)); t+=max(d/den*.85f,.5f+t*.02f); if(q.z>P.hmax||t>1400.f) break; }
+  float t=t0,r=1; 
+  for(uniform int i=0;i<steps;i++){ v3 q=p+s*t; float d=q.z-hBil(hm,P.hmN,is,q.x,q.y); if(d<-.15f){ r=0; break; } r=min(r,sat(.25f+55.f*d/t)); t+=max(d/den*.85f,(t0<.7f&&t<5.f?.16f:.5f)+t*.02f); if(q.z>P.hmax||t>1400.f) break; }
   if(P.ringVis>.5f&&ring&&r>.01f){ v3 ro=toRing(P,p); uniform float c=cos(P.ringRot),sn=sin(P.ringRot); v3 rd=V(c*s.x+sn*s.y,-sn*s.x+c*s.y,s.z); float mn; float h=ringMarch(P,ro,rd,2500.f,36,mn); if(h>0) r=0; else r*=sst(-.2f,2.2f,mn); }
   // sombras de los personajes (capsulas)
   for(uniform int k=0;k<2;k++){ uniform float ax,ay,az,ah; if(k==0){ax=P.actor[0];ay=P.actor[1];az=P.actor[2];ah=P.actor[3];}else{ax=P.actor2[0];ay=P.actor2[1];az=P.actor2[2];ah=P.actor2[3];}
@@ -462,7 +462,7 @@ static v3 desierto(const uniform Params &P,const uniform float hm[],const unifor
         cif(g0>0){ float qx=(guijarro(P,p.x+e,p.y,ce[L],L*77,s1)-g0)/e,qy=(guijarro(P,p.x,p.y+e,ce[L],L*77,s1)-g0)/e; gx=mixf(gx,clamp(qx,-1.6f,1.6f),fd); gy=mixf(gy,clamp(qy,-1.6f,1.6f),fd); peb=fd; pse=s1; } 
         else { uniform float ih=1.f/sqrt(P.sun[0]*P.sun[0]+P.sun[1]*P.sun[1]); float o=0; for(uniform int k=1;k<=4;k++){ uniform float q=ce[L]*.11f*k; float s2; float g=guijarro(P,p.x+P.sun[0]*ih*q,p.y+P.sun[1]*ih*q,ce[L],L*77,s2); o=max(o,sst(0.f,ce[L]*.03f,g-q*P.sun[2]*ih)); } hs*=1-.80f*o*fd; } } }
     v3 n=nrm(V(-gx,-gy,1)); v3 ng=nrm(V(-hg.y,-hg.z,1));
-    float sh=sunShadow(P,hm,p+ng*.25f,46,true); float a=hBil(ao,P.hmN,is,p.x,p.y); float cp=contactoP(P,p); sh*=(1-sombraP(P,0,p))*hs*TX.S; a*=cp; if(P.nRoca>0){ float ra; sh*=rocaSombra(P,p,ra); a*=ra; cp*=ra; }
+    float lj=P.suelo>.5f?sst(45.f,150.f,tt):0.f; float sh=sunShadow(P,hm,p+ng*(.25f-.17f*lj),52,true,.8f-.62f*lj); float a=hBil(ao,P.hmN,is,p.x,p.y); float cp=contactoP(P,p); sh*=(1-sombraP(P,0,p))*hs*TX.S; a*=cp; if(P.nRoca>0){ float ra; sh*=rocaSombra(P,p,ra); a*=ra; cp*=ra; }
     float nl=max(dot3(n,sun),0.f)*(P.suelo>.5f?sst(.012f,.13f,dot3(ng,sun)):sst(-.02f,.10f,dot3(ng,sun)));
     float var=fbm2(p.x*.012f,p.y*.02f,4); v3 alb=mix3(V(.56f,.315f,.165f),V(.70f,.45f,.265f),sst(.3f,.7f,var)); alb=mix3(alb,V(.40f,.20f,.11f),sst(.42f,.7f,sl)*.35f); if(P.marte>.5f){ alb=V(alb.x*.99f,alb.y*.90f,alb.z*.86f); if(peb>0) alb=mix3(alb,mix3(V(.17f,.095f,.065f),V(.36f,.20f,.125f),fr(pse*37.f)),peb*(.55f+.45f*sst(.75f,.35f,n.z))); }
     if(P.suelo>.5f){ float lu=alb.x*.35f+alb.y*.5f+alb.z*.15f; alb=mix3(alb,V(lu*1.18f,lu*.98f,lu*.86f),TX.ma*.42f)*TX.al; float tr=abs(fbm2(p.x*.0046f+3.f,p.y*.0031f+9.f,3)-.5f); alb=alb*(1-.17f*sst(.0085f,.0020f,tr)*sst(.30f,.60f,vn2(p.x*.004f,p.y*.004f+3.f))); }   /* rastros de remolinos */

@@ -62,24 +62,27 @@ def trabajos():
         if s0['hd']=='pf':
             for i in sorted({i for q in falta.values() for i in q}): hdri(mapa(i),hp(S[i]),W=1024,n=360,threads=4,**{k:v for k,v in S[i]['world'].items() if k in LUZMUNDO})
         for rf,pd in falta.items():
+            L=[i for i in range(len(T)) if not rf or vista or i%2==0 or i==len(T)-1]      # el reflejo, roto por las olas, lleva la mitad de poses
+            if rf and not vista: json.dump({f'{int(round(T[i]*12000)):06d}':[T[i],T[L[k-1]] if k else None,T[L[k+1]] if k+1<len(L) else None] for k,i in enumerate(L)},open(findice(W,n+'r'),'w'))
+            pd=[k for k,i in enumerate(L) if i in pd]
             if not pd: continue
             tam=(16 if not rf else 26) if ralo==1 and '--en' not in sys.argv else 99; nc=max(1,round(len(pd)/tam))
             for c in range(nc):
                 q=pd[c*len(pd)//nc:(c+1)*len(pd)//nc]; L_=[]
                 if ralo==1 and '--en' not in sys.argv:
-                    for i in range(max(q[0]-1,0),min(q[-1]+2,len(T))): f=cuadro(i,rf); f['fantasma']=i not in q; L_.append(f)
-                else: L_=[cuadro(i,rf) for i in q]
+                    for k in range(max(q[0]-1,0),min(q[-1]+2,len(L))): f=cuadro(L[k],rf); f['fantasma']=k not in q; L_.append(f)
+                else: L_=[cuadro(L[k],rf) for k in q]
                 json.dump(dict(res=list(dims(int(W*.40)//2*2)) if rf else [RW,RH],spp=max(spp-3,4) if rf else s0.get('spp',spp),hdri=next(f for f in L_ if not f.get('fantasma')).get('hdri',est),mundoE=s0.get('mundoE',2.3 if s0['world'].get('mode',0)==2 else 1),sun=list(map(float,SOL['dir'])),sunCol=list(SOL['col']),sunE=SOL['E'] if s0['world'].get('mode',0)!=3 else 0,noa='noa' in s0 and 'noa' not in oc,viejo='viejo' in s0,pix='pix' in s0 and 'pix' not in oc,frames=L_),open(f'{JD}/{n}_{"r" if rf else "a"}{c:02d}.json','w'))
         for i in ii: ya.setdefault(f'{int(round(T[i]*12000)):06d}',[T[i],None if vista or i==0 else T[i-1],None if vista or i==len(T)-1 else T[i+1]])
         json.dump(ya,open(findice(W,n),'w')); print(n,len(ii),'claves',sum(not os.path.exists(fclave(W,n,T[i])) for i in ii),'por hacer',RW,'+reflejo' if s0.get('refl') else '',flush=True)
 _T={}
-def claves(n,W): # poses disponibles: (instantes, [anterior, siguiente], ancho)
-    if (n,W) not in _T:
+def claves(n,W,rf=''): # poses disponibles: (instantes, [anterior, siguiente], ancho)
+    if (n,W,rf) not in _T:
         for w in(W,2160):
-            q=sorted(v for v in json.load(open(findice(w,n))).values() if os.path.exists(fclave(w,n,v[0]))) if os.path.exists(findice(w,n)) else []
+            x=findice(w,n+rf) if os.path.exists(findice(w,n+rf)) else findice(w,n); q=sorted(v for v in json.load(open(x)).values() if os.path.exists(fclave(w,n,v[0],rf))) if os.path.exists(x) else []
             if q: break
-        _T[n,W]=(np.array([v[0] for v in q]),q,w)
-    return _T[n,W]
+        _T[n,W,rf]=(np.array([v[0] for v in q]),q,w)
+    return _T[n,W,rf]
 _CS={}
 def cascos(n,t,rf=''): # donde cae cada casco en pantalla: (x, y, radio) en fraccion del ancho
     if rf: return ()
@@ -91,7 +94,7 @@ def cascos(n,t,rf=''): # donde cae cada casco en pantalla: (x, y, radio) en frac
         _CS[n,t]=tuple(o)
     return _CS[n,t]
 def personaje(n,t,W,rf=''):
-    T,q,w=claves(n,W)
+    T,q,w=claves(n,W,rf)
     if not len(T): return None
     i=int(np.clip(np.searchsorted(T,t+1e-6)-1,0,len(T)-1)); j=min(i+1,len(T)-1); g=lambda k:fclave(w,n,T[k],rf)
     if t<T[0]-1e-6 or T[j]-T[i]>.26 or (j==i and t-T[i]>.06) or q[i][1:]==[None,None]:   # vista previa: la clave mas cercana
