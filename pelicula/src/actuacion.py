@@ -63,6 +63,7 @@ def noa(s,xy=(0,0),rumbo=90,z=0.): # estado -> pose completa del esqueleto
         r=s['p'+q+'r']; RG.pierna(P,q,w(s['p'+q]),d(s['pk'+q]),Rr@RG.eul((r[0],r[1],r[2]))); P['punta'+q]={'r':[float(np.clip(-r[0]*.62,0,38)) if r[0]<0 else 0,0,0]}
         M=s['m'+q+'r']; x=-1 if q=='L' else 1; hm=np.asarray(s['m'+q],float); su=sm(1.05,1.62,hm[2]); ad=sm(.22,.52,hm[1]-s['pel'][1]); c0=RG.AST['hombro'+q][1]; P['hombro'+q]={'l':[c0[0]-x*.010*su,c0[1]+.020*ad,c0[2]+.026*su+.004*ad],'r':[0,0,0]}   # la clavicula acompana al brazo
         RG.brazo(P,q,w(hm-np.array([0,0,baja if M is None else 0])),d(s['pc'+q]),None if M is None else Rr@np.asarray(M)); 
+        RG.hombrera(P,q)
         if M is None: P['mano'+q]={'r':list(map(float,s['mu'+q]))}
         c=s['d'+q]; sp=1-.7*sm(10,45,c)
         for k in range(4): ck=max(c+s['de'+q][k],-4.); P[f'd{q}{k}']={'r':[ABR[k]*sp,x*ck*MCF[k],0]}; P[f'e{q}{k}']={'r':[0,x*(ck*IFP[k]+3),0]}; P[f'f{q}{k}']={'r':[0,x*(ck*IFD[k]+2),0]}

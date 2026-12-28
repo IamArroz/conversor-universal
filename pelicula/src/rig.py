@@ -6,7 +6,7 @@ L1A,L2A,L1P,L2P=.275,.245,.42,.40; TOBILLO=.088
 NUD=((0,.0305,-.0840),(0,.0105,-.0885),(0,-.0095,-.0860),(0,-.0290,-.0790))      # nudillos en arco: indice, corazon, anular, menique
 FAL=((.0365,.0225,.0185),(.0400,.0250,.0195),(.0375,.0235,.0190),(.0300,.0180,.0170))  # largo de cada falange
 for s,x in(('L',-1),('R',1)):
-    AST.update({'hombro'+s:('pecho',(x*.195,0,.175)),'codo'+s:('hombro'+s,(0,0,-L1A)),'mano'+s:('codo'+s,(0,0,-L2A)),'cadera'+s:('pelvis',(x*.092,0,-.042)),'rodilla'+s:('cadera'+s,(0,0,-L1P)),'pie'+s:('rodilla'+s,(0,0,-L2P)),'punta'+s:('pie'+s,(0,.115,-.055)),
+    AST.update({'hombro'+s:('pecho',(x*.195,0,.175)),'hombrera'+s:('pecho',(x*.195,0,.175)),'codo'+s:('hombro'+s,(0,0,-L1A)),'mano'+s:('codo'+s,(0,0,-L2A)),'cadera'+s:('pelvis',(x*.092,0,-.042)),'rodilla'+s:('cadera'+s,(0,0,-L1P)),'pie'+s:('rodilla'+s,(0,0,-L2P)),'punta'+s:('pie'+s,(0,.115,-.055)),
       'ojo'+s:('cara',(x*.0285,.0660,.0220)),'parp'+s:('ojo'+s,(0,0,0)),'parpi'+s:('ojo'+s,(0,0,0)),'pulgar'+s:('mano'+s,(-x*.004,.034,-.020)),'pulgab'+s:('pulgar'+s,(0,0,-.036))})
     for k in range(4): AST[f'd{s}{k}']=('mano'+s,NUD[k]); AST[f'e{s}{k}']=(f'd{s}{k}',(0,0,-FAL[k][0])); AST[f'f{s}{k}']=(f'e{s}{k}',(0,0,-FAL[k][1]))
 PIX={'proot':(None,(0,0,0)),'pcuerpo':('proot',(0,0,0)),'pojo':('pcuerpo',(0,.118,.012)),'iris':('pojo',(0,.030,0)),'psup':('pcuerpo',(0,.060,.012)),'pinf':('pcuerpo',(0,.060,.012)),'antena':('pcuerpo',(.045,-.070,.128))}
@@ -26,6 +26,11 @@ def ik2(Rp,p0,obj,L1,L2,polo,sig): # dos huesos. polo: hacia donde apunta la art
     z=-t; x=np.cross(t,f)*sig # eje de la bisagra hacia la derecha del cuerpo: el frente del miembro (y) mira al frente
     if np.linalg.norm(x)<1e-5: x=np.cross(q,u)*sig
     x/=np.linalg.norm(x); y=np.cross(z,x); G=np.stack([x,y,z],1); ang=np.degrees(np.arctan2(np.dot(np.cross(t,f),x),t@f)); return ieul(Rp.T@G),[float(ang),0,0],G@eul((ang,0,0))
+def hombrera(P,s,k=.55): # la hombrera sigue solo una parte del giro del brazo, sin torsion
+    M=eul(P['hombro'+s]['r']); a=np.array([0,0,-1.]); b=M@a; w=np.arccos(np.clip(a@b,-1,1)); e=np.cross(a,b); n=np.linalg.norm(e); l=P['hombro'+s].get('l')
+    if n<1e-6: R=np.eye(3)
+    else: e/=n; K=np.array([[0,-e[2],e[1]],[e[2],0,-e[0]],[-e[1],e[0],0]]); q=w*k; R=np.eye(3)+np.sin(q)*K+(1-np.cos(q))*K@K
+    P['hombrera'+s]={'r':ieul(R),'l':l} if l else {'r':ieul(R)}
 def pierna(P,s,tob,polo,Rpie): # coloca el tobillo en 'tob' (mundo) y orienta el pie
     R,p=mundo(P,'pelvis'); h=p+R@np.asarray(AST['cadera'+s][1]); a,b,G=ik2(R,h,tob,L1P,L2P,polo,-1); P['cadera'+s]={'r':a}; P['rodilla'+s]={'r':b}; P['pie'+s]={'r':ieul(G.T@Rpie)}
 def brazo(P,s,mun,polo,Rmano=None): # coloca la muneca

@@ -217,10 +217,11 @@ def noa(vieja=False):
     cabeza(g,v)
     # --- hombreras, codos, guantes, rodilleras, botas
     for s,x in(('L',-1),('R',1)):
-        h='hombro'+s
-        def capa(rr,z1,z2,e): return lambda U,V:((rr+e*V)*np.cos(R(-100)+R(200)*U)*np.cos(R(62)*(1-V)+R(-18)*V)*x*1.0+x*.004,(rr+e*V)*1.06*np.sin(R(-100)+R(200)*U)*np.cos(R(62)*(1-V)+R(-18)*V),(rr)*np.sin(R(80)*(1-V)+R(-22)*V)*.98+.006)
-        for rr,m,e in((.0800,d,.004),(.0745,o,.006)): P,F=g.rejilla(capa(rr,0,0,e),44,26); ob=g.malla(P+(np.array([0,0,-.022]) if m is o else 0),F,m,h); so=ob.modifiers.new('s','SOLIDIFY'); so.thickness=.008; so.offset=1; bv=ob.modifiers.new('b','BEVEL'); bv.width=.0025; bv.segments=2; bv.limit_method='ANGLE'
-        g.box(h,na,(x*.092,0,.014),(.006,.050,.030),rot=(0,x*R(6),0),bev=.002); g.texto(h,bl,'07',(x*.0962,0,.014),(R(90),0,R(90)*x),.024,.0003); g.tornillos(h,mt,(x*.086,.040,.026),0,1,(x,.45,.2),.0035); g.tornillos(h,mt,(x*.086,-.040,.026),0,1,(x,-.45,.2),.0035)
+        h='hombro'+s; hh='hombrera'+s
+        def capa(rr,z1,z2,e): return lambda U,V:((rr+e*V)*np.cos(R(-122)+R(244)*U)*np.cos(R(82)*(1-V)+R(-18)*V)*x*1.0+x*.004,(rr+e*V)*1.06*np.sin(R(-122)+R(244)*U)*np.cos(R(82)*(1-V)+R(-18)*V),(rr)*np.sin(R(84)*(1-V)+R(-22)*V)*.98+.006)
+        for rr,m,e in((.0800,d,.004),(.0745,o,.006)): P,F=g.rejilla(capa(rr,0,0,e),44,26); ob=g.malla(P+(np.array([0,0,-.022]) if m is o else 0),F,m,hh); so=ob.modifiers.new('s','SOLIDIFY'); so.thickness=.008; so.offset=1; bv=ob.modifiers.new('b','BEVEL'); bv.width=.0025; bv.segments=2; bv.limit_method='ANGLE'
+        g.sph(hh,gr,(-x*.004,0,-.012),(.0705,.0745,.0700),seg=40); [g.tor(hh,gr,(-x*.004,0,-.030+q*.021),(.0715-.0035*abs(q)**1.7-.004*max(q,0)),.0042,sc=(1,1.05,1)) for q in(-1,0,1,2)]
+        g.box(hh,na,(x*.092,0,.014),(.006,.050,.030),rot=(0,x*R(6),0),bev=.002); g.texto(hh,bl,'07',(x*.0962,0,.014),(R(90),0,R(90)*x),.024,.0003); g.tornillos(hh,mt,(x*.086,.040,.026),0,1,(x,.45,.2),.0035); g.tornillos(hh,mt,(x*.086,-.040,.026),0,1,(x,-.45,.2),.0035)
         g.tor(h,gr,(0,0,-.135),.0605,.0050,sc=(1,1.04,1)); g.box(h,bl,(x*.0600,.004,-.165),(.006,.036,.026),bev=.002); g.box(h,na,(x*.0628,.004,-.165),(.003,.026,.006),bev=.001)
         co='codo'+s; g.sph(co,o,(0,-.030,.0),(.040,.036,.048)); g.sph(co,d,(0,-.038,.0),(.030,.032,.036)); g.tornillos(co,mt,(0,-.0705,0),0,1,(0,-1,0),.0040); g.tor(co,o,(0,0,-.060),.0570,.0045); g.tor(co,mt,(0,0,-.226),.0435,.0095); g.tor(co,na,(0,0,-.210),.0425,.0050); g.tornillos(co,o,(0,0,-.226),.0520,10,(0,0,1),.0024,.010)
         g.box(co,o,(x*.006,.050,-.128),(.062,.020,.094),bev=.007); g.box(co,d,(x*.006,.058,-.128),(.056,.010,.086),bev=.004); g.box(co,M['pant'],(x*.006,.0632,-.118),(.040,.0015,.046),bev=.0005)

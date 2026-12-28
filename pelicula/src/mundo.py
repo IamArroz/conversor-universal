@@ -9,7 +9,7 @@ class P(C.Structure):
      ('fog',f),('dust',f),('ringC',f*3),('ringRot',f),('ringVis',f),('ringA',f*2),('ringOn',f),('portal',f),('beam',f),('shock',f),('exposure',f),
      ('planetDir',f*3),('planetR',f),('smoke',f*3),('smokeOn',f),('actor',f*4),('actor2',f*4),('W',i),('H',i),('hmN',i),('mode',i),('volSteps',i),
      ('trees',f*64),('nTrees',i),('med',f*32),('nMed',i),('rip',f*128),('nRip',i),('gate',f*5),('beacon',f*4),('aurora',f),('tun',f),
-     ('smU',f*6),('smV',f*6),('smS',f*6),('smC',f*6),('smH',f*2),('smK',f*2),('nSm',i),('smN',i),('aoC',f*2),('aoH',f),('aoN',i),('hue',f*256),('nHue',i),('hueB',f*4),('senda',f*4),('roca',f*512),('nRoca',i),('dev',f*4),('marte',f),('mon',C.POINTER(f)),('smD0',C.POINTER(f)),('smD1',C.POINTER(f)),('aoD',C.POINTER(f)),('met',f*12),('metR',f),('metF',f),('metOn',f),('orb',C.POINTER(f))]
+     ('smU',f*6),('smV',f*6),('smS',f*6),('smC',f*6),('smH',f*2),('smK',f*2),('nSm',i),('smN',i),('aoC',f*2),('aoH',f),('aoN',i),('hue',f*256),('nHue',i),('hueB',f*4),('senda',f*4),('roca',f*512),('nRoca',i),('dev',f*4),('marte',f),('mon',C.POINTER(f)),('smD0',C.POINTER(f)),('smD1',C.POINTER(f)),('aoD',C.POINTER(f)),('met',f*12),('metR',f),('metF',f),('metOn',f),('orb',C.POINTER(f)),('tsue',C.POINTER(C.c_uint32)),('tcan',C.POINTER(C.c_uint32)),('tond',C.POINTER(C.c_uint32)),('suelo',f),('arena',f),('monl',C.POINTER(C.c_uint32))]
 lib=C.CDLL(D+'/libmundo.so'); fp=C.POINTER(f)
 lib.render_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,fp,i,i]; lib.aa_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,fp,i,i]; lib.aa_rows.restype=i
 N=4096; CELL=1.0
@@ -51,16 +51,13 @@ def altura(x,y):
     wx,wy=b(fx),b(fy); return sum(wx[a]*wy[c]*HM[(y0+c-1)&m,(x0+a-1)&m] for a in range(4) for c in range(4))
 _mon=None
 def montanas():
-    """mapa de alturas de las montanas de Marte; se calcula una vez y se comparte entre procesos"""
+    """alturas, pendientes y luz de las montanas de Marte (montana.py); se calculan una vez y se comparten entre procesos"""
     global _mon
     if _mon is None:
-        fn=CACHE+'/montanas1.npy'; n=6144
-        if not os.path.exists(fn):
-            o=np.empty((n,n),np.float32); lib.hornea.argtypes=[fp,i,i]
-            with ThreadPoolExecutor(4) as ex: list(ex.map(lambda y:lib.hornea(o.ctypes.data_as(fp),y,min(y+64,n)),range(0,n,64)))
-            np.save(fn+f'.{os.getpid()}.npy',o); os.replace(fn+f'.{os.getpid()}.npy',fn)
-        _mon=np.load(fn,mmap_mode='r')
-    return _mon.ctypes.data_as(fp)
+        a,l=CACHE+'/montanas2.npy',CACHE+'/montluz2.npy'
+        if not(os.path.exists(a) and os.path.exists(l)): import montana; montana.hornea(a,l)
+        _mon=np.load(a,mmap_mode='r'),np.load(l,mmap_mode='r')
+    return _mon[0].ctypes.data_as(fp),_mon[1].ctypes.data_as(C.POINTER(C.c_uint32))
 _orb=None
 def relieve_orbital():
     """relieve de Marte visto desde la orbita (orbita.isph) con su piramide; se hornea una vez y se comparte entre procesos"""
@@ -75,6 +72,17 @@ def relieve_orbital():
             np.save(fn+f'.{os.getpid()}.npy',o); os.replace(fn+f'.{os.getpid()}.npy',fn)
         _orb=np.load(fn,mmap_mode='r')
     return _orb.ctypes.data_as(fp)
+_sue=None
+def suelo_horneado():
+    """texturas de arena, grava y ondas de arena.py; se hornean una vez y se comparten entre procesos"""
+    global _sue
+    if _sue is None:
+        _sue=[]
+        for q in('suelo','cantos','ondas'):
+            fn=f'{CACHE}/{q}2.npy'
+            if not os.path.exists(fn): import arena; arena.hornea(q,fn)
+            _sue.append(np.load(fn,mmap_mode='r'))
+    return [q.ctypes.data_as(C.POINTER(C.c_uint32)) for q in _sue]
 def nrm(v): v=np.asarray(v,float); return v/np.linalg.norm(v)
 def cam_basis(pos,tgt,roll=0):
     fw=nrm(np.subtract(tgt,pos)); r=nrm(np.cross(fw,[0,0,1])); u=np.cross(r,fw); c,s=np.cos(roll),np.sin(roll); return fw,c*r+s*u,-s*r+c*u
@@ -91,7 +99,8 @@ def params(W,H,cam,**k):
     for a,v in d.items():
         if hasattr(getattr(p,a),'__len__'): setv(getattr(p,a),v)
         else: setattr(p,a,v)
-    if p.marte>.5: p.mon=montanas()
+    if p.marte>.5: p.mon,p.monl=montanas()
+    if p.marte>.5 and p.mode==0: p.tsue,p.tcan,p.tond=suelo_horneado(); p.suelo=float(os.environ.get('ECO_SUELO','1')); p.arena=float(k.get('arena',1))
     if p.metOn>.5: p.orb=relieve_orbital()
     return p
 def render(p,threads=4,aa=True,aux=None):
