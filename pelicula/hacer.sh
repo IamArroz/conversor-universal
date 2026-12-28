@@ -7,7 +7,9 @@ export ECO_OUT=${ECO_OUT:-/tmp/eco_out} ECO_OUT2=${ECO_OUT2:-/tmp/eco_out2} ECO_
 [ -d "$ECO_OUT/rocas" ] || python personajes.py rocas "$ECO_OUT/rocas" > "$ECO_OUT/rocas.log" 2>&1
 [ -f "$ECO_CACHE/personajes2.blend" ] || python personajes2.py construye > "$ECO_CACHE/construye.log" 2>&1
 [ -f "$ECO_CACHE/sombra.npz" ] || python personajes2.py mallas > "$ECO_CACHE/mallas.log" 2>&1
-if [ "$C" = planos1v ]; then python sonido.py "$ECO_OUT/banda.wav"; python sonido1v.py "$ECO_OUT/banda.wav" "$ECO_OUT2/$C.wav"; else python sonido2.py "$ECO_OUT2/$C.wav"; fi
+K=1; [ "$C" = planos2 ] && K=2    # musica y efectos; despues, la voz (ECO_VOCES: carpeta con c1_1.mp3...; ECO_SONIDOS: biblioteca de efectos, opcional)
+python sonido$K.py "$ECO_OUT2/musica$K.wav" "$ECO_OUT2/efectos$K.wav"
+python narrador.py mezcla $K "${ECO_VOCES:-$ECO_OUT2/voces}" "$ECO_OUT2/musica$K.wav" "$ECO_OUT2/efectos$K.wav" "$ECO_OUT2/$C.wav"
 python pelicula2.py jobs --w $W --spp 9
 ./render2.sh $C $W
 ./componer2.sh $C "$ECO_OUT2/$C.wav" "$ECO_OUT2/ECO_$C.mp4" $W

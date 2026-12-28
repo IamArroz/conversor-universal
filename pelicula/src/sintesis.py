@@ -1,4 +1,6 @@
-"""Biblioteca de sintesis: instrumentos, foley fisico y espacio. 48 kHz estereo. Sin muestras externas."""
+"""Biblioteca de sintesis: instrumentos, foley fisico y espacio. 48 kHz estereo.
+Si ECO_SONIDOS apunta a una carpeta con efectos (respira.mp3, arena.mp3...), se usan esas tomas; si falta alguna, suena la version sintetizada."""
+import os, subprocess
 import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve, lfilter
 from scipy.ndimage import maximum_filter1d, uniform_filter1d
@@ -27,6 +29,18 @@ class Pista:
         n=min(len(x),s.N-i)
         if n>0: s.seco[i:i+n]+=x[:n]*g; s.env[i:i+n]+=x[:n]*g*rev; s.largo[i:i+n]+=x[:n]*g*lar
 mtof=lambda m:440*2**((m-69)/12)
+# ------------------------------------------------ biblioteca de tomas
+_MU={}
+def muestra(n,ini=0.,fin=None,vel=1.,a=.008,r=.03,can=1): # trozo de una toma, con velocidad/tono y bordes suaves. None si no existe
+    if n not in _MU:
+        d=os.environ.get('ECO_SONIDOS',''); f=next((q for e in('wav','mp3','m4a','ogg') if d and os.path.exists(q:=f'{d}/{n}.{e}')),None)
+        _MU[n]=None if f is None else np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',f,'-ac','2','-ar',str(SR),'-f','f32le','-'],capture_output=True).stdout,np.float32).reshape(-1,2).astype(float)
+    x=_MU[n]
+    if x is None: return None
+    x=x[int(ini*SR):None if fin is None else int(fin*SR)]; x=x if can==2 else x.mean(1)
+    if vel!=1: i=np.arange(0,len(x)-1,vel); x=np.stack([np.interp(i,np.arange(len(x)),x[:,c]) for c in(0,1)],1) if can==2 else np.interp(i,np.arange(len(x)),x)
+    e=env(len(x),a,r); return x*(e if can==1 else e[:,None])
+def nivel(x,db): m=np.abs(x); u=x[m>.05*m.max()] if m.max()>0 else x; return x*10**(db/20)/max(np.sqrt((u**2).mean()),1e-9) # iguala el volumen medio de la parte sonora
 # ------------------------------------------------ instrumentos
 def cuerda(m,d,a=2.,r=2.,br=1500,det=.10,nv=8,exp_=0):
     q=q_(d); n=len(q); o=np.zeros((n,2))
@@ -63,7 +77,48 @@ def shepard(d,sube=1,g=1): # ascenso infinito
     q=q_(d); o=np.zeros(len(q))
     for k in range(8): x=(k+sube*q*.22)%8; f=36*2**x; o+=np.sin(2*pi*np.cumsum(f)/SR)*np.exp(-((x-4)/1.7)**2)
     return o*g
+def duduk(notas,g=1.): # melodia ligada con soplo: [(nota,inicio,dur)], inicio relativo. El tono se desliza, el vibrato entra tarde y cada nota respira
+    d=max(a+b for _,a,b in notas)+.5; q=q_(d); m=np.full(len(q),float(notas[0][0])); am=np.zeros(len(q)); vi=np.zeros(len(q))
+    for k,(n,a,b) in enumerate(notas):
+        i=int(a*SR); m[i:]=n; u=q-a; e=np.clip(u/.11,0,1)**1.3*np.clip((b+.14-u)/.24,0,1)**1.2*(.80+.20*np.sin(pi*np.clip(u/b,0,1))); am=np.maximum(am,e*(u>0)); vi=np.where((u>0)&(u<b+.2),np.clip((u-.32)*1.8,0,1),vi)
+    m=flt(m-m[0],7,'low',1)+m[0]; m=m-.32*np.exp(-q*13)+.16*vi*np.sin(2*pi*np.cumsum(4.7+.4*np.sin(q*1.3))/SR); f=mtof(m); ph=2*pi*np.cumsum(f)/SR; s=np.zeros(len(q))
+    for h in range(1,15): fh=f*h; s+=np.sin(h*ph+.35*h)*(np.exp(-((fh-520)/300)**2)+.62*np.exp(-((fh-1180)/340)**2)+.22*np.exp(-((fh-2700)/600)**2)+.10/h)
+    so=flt(ruido(d),[500,3800],'band',1)*(.055+.05*np.exp(-q*9)); return np.tanh((s*.62*am+so*am**.7)*1.1)*g
 # ------------------------------------------------ foley fisico
+def granos(d,dens,f0=1500,f1=9000,nb=10,bw=.30): # polvo de impactos diminutos (arena, grava, crepitar): cada grano hace sonar una resonancia breve. dens: granos por segundo, fija o en funcion del tiempo
+    q=q_(d); n=len(q); p=np.broadcast_to(np.asarray(dens(q) if callable(dens) else dens,float),(n,))/SR/nb; o=np.zeros(n)
+    for k in range(nb): f=min(f0*(f1/f0)**((k+rng.random())/nb),SR*.45); e=(rng.random(n)<p)*rng.standard_normal(n)*rng.random(n)**2; r=np.exp(-pi*bw*f/SR); o+=lfilter([1-r*r],[1,-2*r*np.cos(2*pi*f/SR),r*r],e)*(f0/f)**.2
+    return o
+def modos(d,fs,dc,exc=None): # cuerpo resonante: fs frecuencias, dc caidas (1/s). exc: excitacion; sin ella, un golpe
+    q=q_(d); o=np.zeros(len(q))
+    for f,a in zip(fs,np.broadcast_to(dc,(len(fs),))):
+        if exc is None: o+=np.sin(2*pi*f*q+f)*np.exp(-q*a)/(1+f/600)**.5
+        else: r=np.exp(-a/SR); o+=lfilter([1-r],[1,-2*r*np.cos(2*pi*f/SR),r*r],exc)*2/(1+f/600)**.5
+    return o
+def piedra(d,vel,g=1.,gr=1.): # moles que rozan: agarre y resbalon irregulares sobre un cuerpo enorme. vel(q): velocidad 0..1
+    q=q_(d); v=np.clip(vel(q),0,1); fr=5+26*v; ph=np.cumsum(fr*(1+.35*flt(ruido(d),5)*40))/SR; e=np.diff(np.floor(ph),prepend=0)*rng.uniform(.3,1.,len(q))*v; e=lfilter([1],[1,-.86],e); cu=modos(d,(47,63,88,121,167,233,318,451,640,905),(17,19,23,28,34,44,58,75,100,130),e*4.6+ruido(d)*.012*v)
+    return np.tanh((cu*.9+flt(ruido(d),120)*v*2.2+flt(granos(d,lambda q:900*np.clip(vel(q),0,1)*gr,500,4200,8,.5),[350,5200],'band',1)*.55)*.9)*g
+def cerrojo(g=1.,p=0,to=1.): # bloqueo pesado de piedra y metal
+    d=1.9; q=q_(d); return pan(np.tanh((modos(d,np.array((52,83,131,207,322,498,771,1160,1790))*to,(3.4,4,5,6,8,11,15,21,30))*.55+impacto(.8,d,86,30)*.8+flt(ruido(d),[900,6000],'band',1)*np.exp(-q*70)*.7+granos(d,lambda q:700*np.exp(-q*8),700,5000,6)*.5)*.9),p)*g
+def bota(g=1.,p=0,sua=1.): # bota pesada en arena seca: talon, planta que compacta el suelo y puntera que lo arrastra al despegar
+    d=1.02; q=q_(d); ta=np.exp(-((q-.022)/.014)**2); pl=np.clip((q-.035)/.05,0,1)*np.exp(-np.maximum(q-.10,0)/.060); pu=np.exp(-((q-.71)/.065)**2)*.42
+    x=np.sin(2*pi*np.cumsum(46+52*np.exp(-q*26))/SR)*np.exp(-q*19)*np.minimum(q/.004,1)*.46*sua; x+=flt(ruido(d),[150,820],'band',1)*(ta*.60+pl*.95)*1.25+flt(ruido(d),[900,3600],'band',1)*(ta*.42+pl*.46+pu*.40)*1.25
+    x+=flt(granos(d,lambda q:7000*(np.exp(-((q-.024)/.02)**2)+np.clip((q-.03)/.04,0,1)*np.exp(-np.maximum(q-.10,0)/.085)*1.2+.55*np.exp(-((q-.72)/.085)**2)+.10*np.exp(-np.maximum(q-.15,0)/.22)*(q>.15)),1300,9500,12),700,'high')*2.1; return pan(np.tanh(x)*g*np.minimum((d-q)/.05,1),p)
+def viento(T,int_,sem=1,arena_=None): # viento con cuerpo, silbido que sube y baja y arena fina. int_(t) 0..1
+    q=q_(T); r=np.random.default_rng(sem); L=lambda f:np.interp(q*f,np.arange(int(T*f)+4),r.random(int(T*f)+4)); I=np.clip(int_(q),0,2); g1=.35+.65*L(.55)*(.6+.4*L(1.9)); g2=L(.8)*.6+L(2.3)*.4; o=np.zeros((len(q),2))
+    for c in(0,1): w=r.standard_normal(len(q)); o[:,c]=flt(flt(w,300),45,'high')*g1*.85+barrido(w,240+520*g2*g1+60*np.sin(q*(1.1+.2*c)),.55,'band')*g2*.62+barrido(r.standard_normal(len(q)),520+760*g1*g2,.16,'band')*(g2**2)*1.5
+    ar=(np.clip(arena_(q),0,2) if arena_ else np.clip(g2*1.3-.25,0,1)); h=flt(np.stack([r.standard_normal(len(q)) for _ in(0,1)],1),[2800,9000],'band',1)*.13; h+=np.stack([granos(T,lambda q:np.interp(q,np.linspace(0,T,len(ar)),ar)*900,2200,11000,8) for _ in(0,1)],1)*.40; return o*I[:,None]+h*(ar*I)[:,None]
+def dice(voc,d,g=1.): # un susurro hecho de viento: ruido que pasa por la forma de unas vocales, p. ej. 'oa'
+    q=q_(d); u=q/d*(len(voc)-1); o=np.zeros(len(q)); w=ruido(d)
+    for j in range(3):
+        F=np.interp(u,range(len(voc)),[VOC[v][j][0]*1.12 for v in voc]); A=np.interp(u,range(len(voc)),[VOC[v][j][2] for v in voc]); o+=barrido(w,F,.22,'band',240)*A*(1.,1.3,1.6)[j]
+    return o*np.sin(pi*np.clip(q/d,0,1))**1.2*g
+def plasma(d,f,g=1.,sem=0): # energia viva: ruido que gira por un peine de retardo variable, zumbido inestable y brillo
+    q=q_(d); fr=np.broadcast_to(np.asarray(f(q) if callable(f) else f,float),(len(q),)); o=np.zeros((len(q),2))
+    for c in(0,1):
+        w=flt(ruido(d),[160,7000],'band',1); de=.0011+.0009*np.sin(2*pi*(.23+.05*c)*q+c*2+sem)+.0005*np.sin(2*pi*.71*q+c); i=np.arange(len(q)); w=w+.82*np.interp(i-de*SR,i,w,left=0)-.45*np.interp(i-2.1*de*SR,i,w,left=0); ph=2*pi*np.cumsum(fr*(1+.004*c+.012*np.sin(2*pi*5.3*q+c)))/SR; o[:,c]=np.tanh((np.sin(ph)+.6*np.sin(1.498*ph+1)+.4*np.sin(2.01*ph)+.28*np.sin(3.97*ph))*(1.1+.7*np.sin(2*pi*26*q+3*np.sin(q*5))))*.55+w*.42
+    return o*g
+def dobla(x,f0,f1=None,k='low',B=480): return barrido(x,np.linspace(f0,f0 if f1 is None else f1,len(x)),.7,k,B)
 def burbuja(f,g=1,sube=.25): # Minnaert: seno amortiguado cuyo tono sube al salir
     dc=.13*f**.5+.0072*f**1.05*.12; d=min(6/dc,.25); q=q_(d); return np.sin(2*pi*np.cumsum(f*(1+sube*q*18*(q<.12)))/SR)*np.exp(-q*dc*2.2)*np.minimum(q/.0008,1)*g
 def nube(d,n,f0=350,f1=3800,g=1,forma=lambda u:np.exp(-u*5),ancho=.7): # nube de burbujas

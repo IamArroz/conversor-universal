@@ -2,7 +2,7 @@
 
 Vertical 9:16 · 2160×3840 · 120 fps · 50 s por capítulo · sonido 48 kHz estéreo.
 
-**Capítulo 1, «La señal».** Noa sigue desde hace tres días una señal en una luna desértica, con su dron PIX. La señal solo repite una palabra: su nombre. La emite un astrolabio colosal que despierta al verla.
+**Capítulo 1, «La señal».** Noa sigue desde hace tres días una señal en Marte, con su dron PIX. La señal solo repite una palabra: su nombre. La emite un astrolabio colosal que despierta al verla.
 
 **Capítulo 2, «Al otro lado».** Noa cruza a un océano nocturno de árboles colosales y medusas de luz. Entre las raíces encuentra un traje cubierto de musgo con su nombre. El casco se enciende: dentro está ella.
 
@@ -18,9 +18,10 @@ Vertical 9:16 · 2160×3840 · 120 fps · 50 s por capítulo · sonido 48 kHz es
 | 120 fps | `src/inter.cpp`, `src/inter.py` | poses clave + vectores de movimiento + profundidad |
 | Sombras | `src/sombra.py`, `src/sombra.cpp` | la malla posada se proyecta desde el sol y desde el astrolabio en cada fotograma; penumbra según la distancia y oclusión de contacto en arena y agua |
 | Composición | `src/pelicula2.py` | reflejos, polvo, rocas, bloom, grano, rótulos |
-| Sonido | `src/sintesis.py`, `src/sonido*.py` | síntesis física; pasos y gestos sincronizados con la animación |
+| Sonido | `src/sintesis.py`, `src/sonido1.py`, `src/sonido2.py` | música y efectos programados, sincronizados con pisadas, gestos e impacto; admite una biblioteca de efectos grabados (`ECO_SONIDOS`) |
+| Narración | `GUIONES.md`, `src/voces.py`, `src/narrador.py` | voz de ElevenLabs colocada frase a frase; la música cede sitio al hablar; −14 LUFS |
 
-Cámara, mundo y efectos se calculan en cada uno de los 120 fotogramas por segundo. Los personajes se renderizan en poses clave (8–60 por segundo según la acción) a media resolución y se interpolan.
+Los personajes, la cámara y los efectos se calculan a 120 por segundo. El mundo se traza a 60 por segundo y los fotogramas intermedios se reconstruyen con la cámara, la profundidad y el movimiento del agua y del aro. Los personajes se renderizan en poses clave (8–60 por segundo según la acción) a media resolución y se interpolan.
 
 ## Repetirlo
 
@@ -38,6 +39,6 @@ Vista previa: `cd src && ECO_CAP=planos2 python pelicula2.py foto 700,2400 hoja.
 
 Copia `planos2.py`, cambia `PLANOS`, las funciones `S1…`, `SUBS` y `TITULO`, y lánzalo con `./hacer.sh planos3`. Los personajes y los mundos se reutilizan.
 
-La versión horizontal original del capítulo 1 (16:9, 24 fps) se conserva en `planos.py`, `pelicula.py`, `personajes.py` y `sonido.py`.
+La versión horizontal original del capítulo 1 (16:9, 24 fps) se conserva en `planos.py`, `pelicula.py` y `personajes.py`.
 
 Datos humanos: MakeHuman, CC0 1.0 (paquete npm `ara3d-data`).
