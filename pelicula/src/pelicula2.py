@@ -17,6 +17,7 @@ arg=lambda k,d: type(d)(sys.argv[sys.argv.index(k)+1]) if k in sys.argv else d
 OUT=os.environ.get('ECO_OUT2','/tmp/eco_out2')+'/'+CAP; NT=1
 fclave=lambda W,n,t,r='':f'{OUT}/pers{W}/{n}_{int(round(t*12000)):06d}{r}.exr'      # el nombre es el instante (centesimas de fotograma)
 findice=lambda W,n:f'{OUT}/pers{W}/{n}.json'      # instante -> [t, clave anterior, clave siguiente] con las que se calcularon sus vectores
+ffirma=lambda W,n:f'{OUT}/pers{W}/firma_{n}.json'      # instante -> firma del estado con el que se mando renderizar
 J=lambda o:json.loads(json.dumps(o,default=lambda q:np.asarray(q).tolist()))
 LUZMUNDO=('mode','time','trees','med','planetDir','planetR','aurora','tun','exposure','gate','dust','ringC','ringRot','ringVis','ringA','ringOn','portal','smoke','smokeOn')
 def puntos(s): # articulaciones visibles + holgura, para recortar el render
@@ -27,6 +28,17 @@ def puntos(s): # articulaciones visibles + holgura, para recortar el render
     if 'viejo' in s:   # la roca donde se apoya
         R_,o=RG.mundo(s['viejo'],'root'); Q+=[(o+R_@np.array(v),.15) for v in((-1.05,.25,0),(1.05,.35,0),(-.8,-.9,.2),(.85,-.9,.2),(-.5,-.8,1.05),(.5,-.8,1.05))]
     return Q
+def firma(s): # donde esta cada pieza (mm). Si luego cambia la actuacion, las poses ya hechas dejan de encajar con las nuevas y el personaje temblaria al pasar de unas a otras
+    v=[1000*float(x) for n,JJ,Z in(('noa',RG.AST,('pelvis','pecho','cabeza','manoL','manoR','pieL','pieR')),('viejo',RG.AST,('pecho','cabeza','manoL','manoR')),('pix',RG.PIX,('pcuerpo','iris','aletbL','aletbR'))) if n in s for z in Z for x in RG.mundo(s[n],z,JJ)[1]]
+    c=s['cam']; return [round(x,2) for x in v+[1000*float(x) for x in(*c['pos'],*c['tgt'])]+[10*float(c['fov'])]]
+def caducadas(n,W,ya,F_): # aparta (.vieja) las poses hechas con otra actuacion
+    V=[k for k,v in ya.items() if k in F_ and (lambda a,b:len(a)!=len(b) or max(abs(x-y) for x,y in zip(a,b))>.25)(F_[k],firma(FN[n](v[0])))]
+    for k in V:
+        for r in('','r'):
+            f=fclave(W,n,ya[k][0],r)
+            if os.path.exists(f): os.replace(f,f+'.vieja')
+        del ya[k]
+    if V: print(n,len(V),'poses de una actuacion anterior: se rehacen')
 def espejo(cam): fw,r,u=cam_basis(cam['pos'],cam['tgt'],cam.get('roll',0)); M=np.array([1,1,-1.]); return np.asarray(cam['pos'])*M,fw*M,u*M
 def caja(s,W,H,rf=False):
     cam=s['cam']; p,fw,u=(espejo(cam) if rf else (np.asarray(cam['pos']),*[cam_basis(cam['pos'],cam['tgt'],cam.get('roll',0))[i] for i in(0,2)])); r=np.cross(fw,u); tx=np.tan(np.radians(cam['fov'])/2); X=[];Y=[]
@@ -52,7 +64,8 @@ def trabajos():
         if not solo or os.path.basename(q).split('_')[0] in solo.split(','): os.remove(q)
     for n,d in PLANOS[:-1]:
         if (solo and n not in solo.split(',')) or 'noa' not in FN[n](.01) and 'viejo' not in FN[n](.01): continue
-        ya=json.load(open(findice(W,n))) if os.path.exists(findice(W,n)) else {}; ya={k:v for k,v in ya.items() if os.path.exists(fclave(W,n,v[0]))}; vista=ralo>1 or '--en' in sys.argv; T=tiempos(n)
+        ya=json.load(open(findice(W,n))) if os.path.exists(findice(W,n)) else {}; ya={k:v for k,v in ya.items() if os.path.exists(fclave(W,n,v[0]))}; vista=ralo>1 or '--en' in sys.argv; T=tiempos(n); F_=json.load(open(ffirma(W,n))) if os.path.exists(ffirma(W,n)) else {}
+        if ya and not vista: caducadas(n,W,ya,F_)
         if ya and not vista: q=[v[0] for v in ya.values()]; T=completa(FN[n],sorted({*q,*[x for x in T if min(abs(x-y) for y in q)>.13 or x in(T[0],T[-1])]}),FN[n](.01).get('salto',72)*1.4)      # se aprovecha lo ya hecho
         if not vista: k=lambda t:f'{int(round(t*12000)):06d}'; T=[q[0] for q in afina(FN[n],[ya.get(k(t),[t,T[i-1] if i else None,T[i+1] if i+1<len(T) else None]) for i,t in enumerate(T)],arg('--px',5.))]      # y se anaden poses donde dos vecinas no coincidirian
         S=[FN[n](t) for t in T]; s0=FN[n](d*.5); RW,RH=dims(int(W*.5*s0.get('escala',1))//2*2);  oc=s0.get('oculta',[])
@@ -78,6 +91,7 @@ def trabajos():
                     for k in range(max(q[0]-1,0),min(q[-1]+2,len(L))): f=cuadro(L[k],rf); f['fantasma']=k not in q; L_.append(f)
                 else: L_=[cuadro(L[k],rf) for k in q]
                 json.dump(trabajo(s0,L_,est,W,RW,RH,rf,spp),open(f'{JD}/{n}_{"r" if rf else "a"}{c:02d}.json','w'))
+        if not vista: json.dump({**{k:v for k,v in F_.items() if k in ya},**{q:firma(S[i]) for i in ii for q in[f'{int(round(T[i]*12000)):06d}'] if q not in ya}},open(ffirma(W,n),'w'))
         for i in ii: ya.setdefault(f'{int(round(T[i]*12000)):06d}',[T[i],None if vista or i==0 else T[i-1],None if vista or i==len(T)-1 else T[i+1]])
         json.dump(ya,open(findice(W,n),'w')); print(n,len(ii),'claves',sum(not os.path.exists(fclave(W,n,T[i])) for i in ii),'por hacer',RW,'+reflejo' if s0.get('refl') else '',flush=True)
 def trabajos_parches():
