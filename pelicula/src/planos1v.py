@@ -5,7 +5,7 @@ from planos import PLANETA, ANILLO, giro, eco, cresta
 PLANOS=[('S1',7.),('S2',7.),('S3',5.5),('S4',5.5),('S5',7.),('S6',7.),('S7',4.5),('S8',3.),('S9',3.5)]
 INI,TOTAL,DUR,en=reloj(PLANOS)
 SOL=dict(dir=nrm([-.80,.56,.205]),col=(1,.527,.235),E=11.5)
-SUBS=[('S1',1.2,4.75,'Nos dijeron que en Marte… no quedaba nadie.'),('S2',.7,4.75,'Llevo tres días caminando detrás de una señal…'),('S2',5.2,6.95,'…que nadie más oye.'),('S3',.05,3.3,'No pide ayuda. No da coordenadas.'),('S3',3.35,5.48,'Solo repite… una palabra.'),('S4',3.45,4.95,'Mi nombre.'),('S5',2.7,4.65,'Esto ya estaba aquí…'),('S5',5.0,6.95,'…antes que nosotros.'),('S6',1.85,4.4,'Y al verme… despertó.'),('S6',4.6,6.75,'¿O me estaba esperando?'),('S7',.5,2.6,'PIX me pidió que corriera.',.672),('S7',3.62,4.48,'No corrí.',.672)]
+SUBS=[('S1',1.2,4.75,'Nos dijeron que en Marte… no quedaba nadie.'),('S2',.7,4.75,'Llevo tres días caminando detrás de una señal…',.79),('S2',5.2,6.95,'…que nadie más oye.',.79),('S3',.05,3.3,'No pide ayuda. No da coordenadas.'),('S3',3.35,5.48,'Solo repite… una palabra.'),('S4',3.45,4.95,'Mi nombre.'),('S5',2.7,4.65,'Esto ya estaba aquí…'),('S5',5.0,6.95,'…antes que nosotros.'),('S6',1.85,4.4,'Y al verme… despertó.'),('S6',4.6,6.75,'¿O me estaba esperando?'),('S7',.5,2.6,'PIX me pidió que corriera.',.672),('S7',3.62,4.48,'No corrí.',.672)]
 TITULO=('CAPÍTULO UNO',(.30,.62,1.25))
 hz=lambda x,y:float(np.mean([altura(x+i,y+j) for i in(-.6,0,.6) for j in(-.6,0,.6)]))
 def suelo(s,o,ru,z): # apoya cada pie en la arena
