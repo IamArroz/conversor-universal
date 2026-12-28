@@ -101,7 +101,7 @@ def salpica(img,s,n,t,W,H): # gotas balisticas en cada pisada
     if CAP!='planos2': return
     if n=='S4': E_=[(q-4*TP,x,yy+40-V*4*TP,1.) for q,p,yy,x in pisadas(0,t+4*TP)]
     if n=='S6': E_=[(q-2*TP,x+32.6,yy+174.5-V*2*TP,.8) for q,p,yy,x in pisadas(0,t+2*TP)]
-    if n=='S2': E_=[(-.03,0,-.1,2.2),(-.03,.2,.3,1.4),(1.72,.24,.4,.5),(2.7,.11,-.3,.6)]
+    if n=='S2': E_=[(-.03,0,-.1,2.2),(-.03,.2,.3,1.4),(1.52,.24,.4,.5),(3.04,.12,-.42,.4),(3.76,.11,.1,.6)]
     b=None
     for i,(t0,x,y,am) in enumerate(E_):
         a=t-t0

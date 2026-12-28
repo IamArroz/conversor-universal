@@ -3,10 +3,12 @@ import numpy as np
 AST={'root':(None,(0,0,0)),'pelvis':('root',(0,0,.95)),'torso':('pelvis',(0,0,.07)),'pecho':('torso',(0,0,.22)),'cuello':('pecho',(0,0,.285)),'cabeza':('cuello',(0,0,.04)),
  'dorado':('cabeza',(0,-.002,.148)),'cara':('cabeza',(0,.004,.128)),'cejaL':('cara',(-.031,0,.047)),'cejaR':('cara',(.031,0,.047))}
 L1A,L2A,L1P,L2P=.275,.245,.42,.40; TOBILLO=.088
+NUD=((0,.0305,-.0840),(0,.0105,-.0885),(0,-.0095,-.0860),(0,-.0290,-.0790))      # nudillos en arco: indice, corazon, anular, menique
+FAL=((.0365,.0225,.0185),(.0400,.0250,.0195),(.0375,.0235,.0190),(.0300,.0180,.0170))  # largo de cada falange
 for s,x in(('L',-1),('R',1)):
     AST.update({'hombro'+s:('pecho',(x*.195,0,.175)),'codo'+s:('hombro'+s,(0,0,-L1A)),'mano'+s:('codo'+s,(0,0,-L2A)),'cadera'+s:('pelvis',(x*.092,0,-.042)),'rodilla'+s:('cadera'+s,(0,0,-L1P)),'pie'+s:('rodilla'+s,(0,0,-L2P)),'punta'+s:('pie'+s,(0,.115,-.055)),
-      'ojo'+s:('cara',(x*.0285,.0660,.0220)),'parp'+s:('ojo'+s,(0,0,0)),'parpi'+s:('ojo'+s,(0,0,0)),'pulgar'+s:('mano'+s,(0,.036,-.028))})
-    for k in range(4): AST[f'd{s}{k}']=('mano'+s,(0,.030-k*.0205,-.088)); AST[f'e{s}{k}']=(f'd{s}{k}',(0,0,-.034))
+      'ojo'+s:('cara',(x*.0285,.0660,.0220)),'parp'+s:('ojo'+s,(0,0,0)),'parpi'+s:('ojo'+s,(0,0,0)),'pulgar'+s:('mano'+s,(-x*.004,.034,-.020)),'pulgab'+s:('pulgar'+s,(0,0,-.036))})
+    for k in range(4): AST[f'd{s}{k}']=('mano'+s,NUD[k]); AST[f'e{s}{k}']=(f'd{s}{k}',(0,0,-FAL[k][0])); AST[f'f{s}{k}']=(f'e{s}{k}',(0,0,-FAL[k][1]))
 PIX={'proot':(None,(0,0,0)),'pcuerpo':('proot',(0,0,0)),'pojo':('pcuerpo',(0,.118,.012)),'iris':('pojo',(0,.030,0)),'psup':('pcuerpo',(0,.060,.012)),'pinf':('pcuerpo',(0,.060,.012)),'antena':('pcuerpo',(.045,-.070,.128))}
 for s,x in(('L',-1),('R',1)): PIX.update({'aleta'+s:('pcuerpo',(x*.150,-.015,.045)),'aletb'+s:('aleta'+s,(x*.030,-.030,.085)),'prop'+s:('pcuerpo',(x*.100,-.020,-.100)),'brazo'+s:('pcuerpo',(x*.085,.075,-.105)),'pinza'+s:('brazo'+s,(0,.055,-.020))})
 def eul(r): # grados XYZ -> matriz (Rz Ry Rx)
@@ -21,13 +23,13 @@ def mundo(P,n,J=AST): # (R,p) global de una articulacion segun la pose P
 def ik2(Rp,p0,obj,L1,L2,polo,sig): # dos huesos. polo: hacia donde apunta la articulacion media. sig: -1 rodilla, +1 codo
     v=np.asarray(obj,float)-p0; d=np.linalg.norm(v); d=min(max(d,abs(L1-L2)+.01),(L1+L2)*.9985); u=v/np.linalg.norm(v); q=np.asarray(polo,float); q=q-u*(q@u); q/=max(np.linalg.norm(q),1e-6)
     ca=(L1*L1+d*d-L2*L2)/(2*L1*d); a=np.arccos(np.clip(ca,-1,1)); t=u*np.cos(a)+q*np.sin(a); m=p0+t*L1; f=(p0+u*d)-m; f/=np.linalg.norm(f)
-    z=-t; x=np.cross(t,f)*sig*-1; 
-    if np.linalg.norm(x)<1e-5: x=np.cross(q,u)*(1 if sig<0 else -1)
+    z=-t; x=np.cross(t,f)*sig # eje de la bisagra hacia la derecha del cuerpo: el frente del miembro (y) mira al frente
+    if np.linalg.norm(x)<1e-5: x=np.cross(q,u)*sig
     x/=np.linalg.norm(x); y=np.cross(z,x); G=np.stack([x,y,z],1); ang=np.degrees(np.arctan2(np.dot(np.cross(t,f),x),t@f)); return ieul(Rp.T@G),[float(ang),0,0],G@eul((ang,0,0))
 def pierna(P,s,tob,polo,Rpie): # coloca el tobillo en 'tob' (mundo) y orienta el pie
     R,p=mundo(P,'pelvis'); h=p+R@np.asarray(AST['cadera'+s][1]); a,b,G=ik2(R,h,tob,L1P,L2P,polo,-1); P['cadera'+s]={'r':a}; P['rodilla'+s]={'r':b}; P['pie'+s]={'r':ieul(G.T@Rpie)}
 def brazo(P,s,mun,polo,Rmano=None): # coloca la muneca
-    R,p=mundo(P,'pecho'); h=p+R@np.asarray(P.get('hombro'+s,{}).get('l',AST['hombro'+s][1])); a,b,G=ik2(R,h,mun,L1A,L2A,polo,1); P['hombro'+s]={'r':a}; P['codo'+s]={'r':b}
+    R,p=mundo(P,'pecho'); h=p+R@np.asarray(P.get('hombro'+s,{}).get('l',AST['hombro'+s][1])); a,b,G=ik2(R,h,mun,L1A,L2A,polo,1); l=P.get('hombro'+s,{}).get('l'); P['hombro'+s]={'r':a,'l':l} if l else {'r':a}; P['codo'+s]={'r':b}
     if Rmano is not None: P['mano'+s]={'r':ieul(G.T@Rmano)}
 def mezcla(A,B,k): # interpola dos poses (angulos por el camino corto via matrices + slerp)
     if k<=0: return A

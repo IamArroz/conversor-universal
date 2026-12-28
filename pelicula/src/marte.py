@@ -9,16 +9,21 @@ h2=lambda x,y,k=0:(np.sin(x*127.1+y*311.7+k*74.7)*43758.5453)%1.
 def camino(PL,n,t):
     """(origen, rumbo, tiempo de marcha, huellas de pie parado) del plano n"""
     if n=='S2': a,b=PL.tramo(); d=nrm(np.append(b-a,0))[:2]; return a+d*2-d*V*4*TP,float(np.degrees(np.arctan2(d[1],d[0]))),t+4*TP,None
-    if n=='S3': off=2*TP-.19; return np.array([1700.,1302.])-az(14)[:2]*V*off,14.,t+off,None
-    if n=='S5': return PL.CB-az(88)[:2]*V*6*TP,88.,6*TP-.02,((-.105,V*6*TP),(.105,V*6*TP+.02))
-    if n in('S6','S7','S8'): q={'S6':t}.get(n,9.); _,o,p,_z=PL.cuerpo6(q); T=min(q,2*TP)+2*TP; return o,float(PL.R6),T,((-.10,V*4*TP+.12),(.11,V*4*TP-.05)) if q>2*TP+.3 else None
+    if n=='S3': off=PL.OF3; return np.array([1700.,1302.])-az(14)[:2]*V*off,14.,t+off,None
+    if n=='S5': return PL.CB-az(88)[:2]*V*6*TP,88.,6*TP-.02,((-.095,V*6*TP-.012),(.112,V*6*TP+.045))
+    if n in('S6','S7','S8'): # dos pasos de frenado: el ultimo junta los pies; en S8 la derecha retrocede
+        q={'S6':t}.get(n,9.); _,o,p,_z=PL.cuerpo6(q); yf=V*4*TP; par=[]
+        if q>2*TP*.5+1.06*TP: par.append((-.102,yf+.022))
+        if q>TP+2.16*TP: par.append((.114,yf-.040))
+        if n=='S8' and t>.95: par.append((.150,yf-.470))
+        return o,float(PL.R6),min(q,TP)+2*TP,tuple(par)
     return None
 def huellas(PL,n,t):
     c=camino(PL,n,t)
     if c is None: return []
     o,ru,T,par=c; L=[]
     for tk,pie,y,x in pisadas(T-34*TP,T):
-        if tk>T+.01 or (par and tk>T-TP*.9): continue
+        if tk>T+.01 or (par and n not in('S6','S7','S8') and tk>T-TP*.9): continue
         L.append((x,y+.045,1. if pie=='R' else -1.,tk))
     for q in(par or ()): L.append((q[0],q[1]+.045,1. if q[0]>0 else -1.,T))
     H=[]
