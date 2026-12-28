@@ -563,7 +563,7 @@ static v3 oceano(const uniform Params &P,v3 ro,v3 rd,float &outT,v3 &aux){
 static v3 tunel(const uniform Params &P,v3 ro,v3 rd){ // eje +y; delante el mundo nuevo, detras el desierto
   float s=rd.y; float rr=sqrt(rd.x*rd.x+rd.z*rd.z); float a=atan2(rd.z,rd.x); float dir=s>=0?1.f:-1.f; float dep=min(abs(s)/max(rr,1e-3f),60.f); uniform float T=P.time; float z=dep*dir+T*7.f; float tw=a+.10f*dep*dir+T*.35f+.35f*sin(z*.11f); float cx,sx; sincos(tw,&sx,&cx);
   float n=fbm3(V(cx*1.8f,sx*1.8f,z*.16f),5); float n2=fbm3(V(cx*6.5f+n*1.5f,sx*6.5f,z*.10f+3.f),4); float n3=fbm3(V(cx*15.f,sx*15.f,z*.07f+9.f),3); float fil=pow(sat(1-abs(2.1f*n2-1.03f)),11.f),fi2=pow(sat(1-abs(2.f*n3-.98f)),16.f);
-  v3 A=mix3(V(.10f,.45f,1.25f),V(.62f,.20f,1.15f),sst(.35f,.65f,n)); v3 fr0=V(.10f,.85f,.85f),bk=V(1.25f,.52f,.16f); v3 B=dir>0?mix3(A,fr0,sat(P.tun*1.1f)*.7f):mix3(A,bk,sat(.75f-P.tun*.6f)*.65f);
+  v3 A=mix3(V(.10f,.45f,1.25f),V(.62f,.20f,1.15f),sst(.35f,.65f,n)); v3 fr0=V(.10f,.85f,.85f),bk=V(1.25f,.52f,.16f); v3 B=mix3(mix3(A,bk,sat(.75f-P.tun*.6f)*.65f),mix3(A,fr0,sat(P.tun*1.1f)*.7f),sst(-.6f,.6f,s)); // de atras a delante sin costura
   float fd=exp(-dep*.050f); float puls=.7f+.3f*sin(z*.35f-T*2.f); v3 c=B*((.012f+.30f*sst(.42f,.80f,n))*fd*puls)+mix3(B,V(1.1f,1.2f,1.3f),.22f)*((fil*1.05f*sst(.25f,.65f,n)+fi2*.62f)*(.15f+.60f*fd));
   float band=pow(sat(.5f+.5f*sin(z*.55f)),26.f); c+=B*(band*.25f*fd);
   float an=rr/max(abs(s),1e-3f); if(dir>0){ float k=.05f+.55f*P.tun*P.tun*P.tun; c+=V(.75f,1.15f,1.20f)*(3.6f*exp(-an*an/(k*k)))+V(.10f,.60f,.70f)*(.75f/(1.f+an*an*22.f/(k+.05f))*(.35f+P.tun)); } else { float k=.20f*(1.f-.8f*P.tun)+.01f; c+=V(1.5f,.85f,.42f)*(3.2f*exp(-an*an/(k*k)))+V(1.f,.45f,.15f)*(.55f*(1-P.tun*.8f)/(1.f+an*an*20.f)); }
