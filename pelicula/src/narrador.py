@@ -9,7 +9,7 @@ CUES={1:[(1.3,4.6),(7.8,13.7),(14.1,19.6),(23.0,24.4),(27.8,31.7),(33.9,38.5),(3
 # reparto de las tomas elegidas: duracion de la toma y trozos (desde, hasta, segundo en el que suena). Asi las pausas caen con la imagen. Con otra toma se usa la ventana
 TROZOS={1:{1:(3.44,[(0,3.30,1.25)]),2:(5.76,[(.02,3.95,7.72),(4.06,5.72,12.21)]),3:(5.68,[(.05,1.42,14.05),(1.60,3.26,15.60),(3.30,4.55,17.32),(4.62,5.68,18.66)]),4:(1.52,[(0,1.45,22.90)]),5:(3.68,[(0,1.75,27.70),(1.85,3.68,29.95)]),6:(4.88,[(0,1.20,33.80),(1.30,2.50,35.10),(2.65,4.78,36.55)]),7:(2.96,[(0,1.98,39.50),(2.10,2.96,42.58)])},
  2:{1:(2.72,[(0,2.72,2.38)]),2:(7.36,[(0,.62,7.75),(1.20,2.45,8.33),(2.70,3.85,9.53),(4.42,5.22,10.93),(5.28,7.36,11.60)]),3:(4.0,[(0,2.25,15.65),(2.38,3.95,18.08)]),4:(6.4,[(.88,2.95,20.42),(3.25,6.38,22.90)]),5:(4.8,[(0,2.55,27.10),(2.85,4.80,29.95)]),6:(2.24,[(0,2.24,32.80)]),7:(4.08,[(0,4.08,35.96)]),8:(1.52,[(0,1.48,42.0)]),9:(2.96,[(0,1.42,43.50),(1.55,2.96,45.05)])}}
-BAJA={1:{4:-1.5,6:-1.},2:{8:-1.5,9:-1.}} # los susurros, un poco mas bajos (dB)
+BAJA={1:{4:-1.5,6:-1.},2:{8:-1.5,9:.6}} # los susurros, un poco mas bajos (dB); el ultimo no, que compite con la tormenta
 def lee(f,can=2): r=subprocess.run(['ffmpeg','-v','error','-i',f,'-vn','-ac',str(can),'-ar',str(SR),'-f','f32le','-'],capture_output=True); assert r.returncode==0,r.stderr.decode()[:300]; return np.frombuffer(r.stdout,np.float32).reshape(-1,can).astype(float)
 def recorta(x,u=.012): e=np.abs(x)>u*max(np.abs(x).max(),1e-6); i=np.nonzero(e)[0]; return x[max(i[0]-int(.03*SR),0):i[-1]+int(.12*SR)] if len(i) else x
 def borde(x,a=.006,r=.05): x=x.copy(); a,r=int(a*SR),min(int(r*SR),len(x)//2); x[:a]*=np.linspace(0,1,a); x[-r:]*=np.linspace(1,0,r)**1.5; return x
