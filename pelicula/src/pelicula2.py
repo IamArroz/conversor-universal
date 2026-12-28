@@ -156,11 +156,11 @@ def reparte(tx,mx=27): # lineas equilibradas, sin palabras sueltas al final
         if C: return min(C,key=lambda q:max(map(len,q))-min(map(len,q))-9*sum(l[-1] in '.,…' for l in q[:-1]))
     return [tx]
 def subtitulos(out,n,t,W,H):
-    for pl,a,b,tx,*alt in SUBS: # alt: altura opcional del texto (fraccion de H)
+    for pl,a,b,tx,*alt in SUBS: # alt: altura y centro horizontal opcionales del texto (fracciones de H y de W), para no tapar a Noa
         if pl!=n or not a<t<b: continue
-        al=sm(a,a+.35,t)*(1-sm(b-.35,b,t)); px=int(W*.046); L_=reparte(tx)
+        al=sm(a,a+.35,t)*(1-sm(b-.35,b,t)); px=int(W*.046); L_=tx.split('\n') if '\n' in tx else reparte(tx)
         for i,l in enumerate(L_):
-            m=texto(l,px,'SemiBold',W*.0004); h,w=m.shape; x=(W-w)//2; y=int(H*(alt[0] if alt else .735)+(i-(len(L_)-1)/2)*px*1.32)-h//2; q=26; sh=cv2.GaussianBlur(np.pad(m,q),(0,0),W*.0038); S=np.s_[y-q:y+h+q,x-q:x+w+q]; r=out[S].astype(np.float32); r*=1-np.clip(sh*1.15,0,.66)[...,None]*al; k=np.pad(m,q)[...,None]*al; out[S]=np.clip(r*(1-k)+np.array([248,246,240],np.float32)*k,0,255)
+            m=texto(l,px,'SemiBold',W*.0004); h,w=m.shape; x=int(W*(alt[1] if len(alt)>1 else .5)-w/2); y=int(H*(alt[0] if alt else .735)+(i-(len(L_)-1)/2)*px*1.32)-h//2; q=26; sh=cv2.GaussianBlur(np.pad(m,q),(0,0),W*.0038); S=np.s_[y-q:y+h+q,x-q:x+w+q]; r=out[S].astype(np.float32); r*=1-np.clip(sh*1.15,0,.66)[...,None]*al; k=np.pad(m,q)[...,None]*al; out[S]=np.clip(r*(1-k)+np.array([248,246,240],np.float32)*k,0,255)
 MB=np.random.default_rng(17).random((420,3)); MS=np.random.default_rng(18).random((420,4))
 def luciernagas(s,W,H,t):
     b=np.zeros((H//2,W//2,3),np.float32); cam=s['cam']; p=np.asarray(cam['pos'],float); box=np.array([11.,11.,5.]); w=np.array([.10,.05,.07])*t; q=(MB*box+w+np.stack([.35*sin(t*.7+MS[:,0]*40),.35*sin(t*.6+MS[:,1]*40),.22*sin(t*.9+MS[:,2]*40)],1)-p+box/2)%box-box/2+p; zf=s.get('foco',(9,))[0]
