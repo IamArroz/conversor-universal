@@ -162,7 +162,7 @@ def marcha(t,agua=1,fin=None):
 def pix(t,l,yaw,tilt=0,roll=0,mir=(0,0),ab=1.,bl=0,al=0,iris=1.,cur=0,brazo=0):
     """ab: apertura de parpados 0..1 | bl: parpadeo | al: orejas alerta 0..1 | cur: curiosidad (ladea) | brazo: despliega el derecho"""
     b=.030*sin(t*2.1)+.010*sin(t*4.7+1); a=np.clip(ab*(1-bl),0,1.25); vb=1.6*sin(t*31)*al; f=4*sin(t*6.1)*(.35+al)
-    P={'proot':{'l':[float(l[0]),float(l[1]),float(l[2]+b)],'r':[tilt+2.2*sin(t*1.7),roll+2.2*sin(t*1.3+1)+10*cur,yaw+1.5*sin(t*.9)]},'psup':{'r':[-3+50*a,3*cur,0]},'pinf':{'r':[2-43*a,0,0]},'pojo':{'l':[.022*mir[0],.118-.004*(mir[0]**2+mir[1]**2),.012+.018*mir[1]],'r':[9*mir[1],0,-11*mir[0]]},'iris':{'s':[iris,1,iris],'r':[0,30*sin(t*.8),0]}}
+    P={'proot':{'l':[float(l[0]),float(l[1]),float(l[2]+b)],'r':[tilt+2.2*sin(t*1.7),roll+2.2*sin(t*1.3+1)+10*cur,yaw+1.5*sin(t*.9)]},'psup':{'r':[-3+50*a,3*cur,0]},'pinf':{'r':[2-43*a,0,0]},'bl':{'v':float(bl)},'pojo':{'l':[.022*mir[0],.118-.004*(mir[0]**2+mir[1]**2)-.022*sm(0,.45,bl),.012+.018*mir[1]],'r':[9*mir[1],0,-11*mir[0]]},'iris':{'s':[iris,1,iris],'r':[0,30*sin(t*.8),0]}}
     for q,x in(('L',-1),('R',1)): P['aleta'+q]={'r':[-8-20*al+f*(1 if x>0 else .7)+5*sin(t*1.9+x),x*(4+12*al),x*3*sin(t*1.4)]}; P['aletb'+q]={'r':[10-24*al+1.7*f*sin(t*.7+x)+vb,x*(5+16*al)+3*sin(t*2.4+x),0]}; P['prop'+q]={'r':[-tilt*1.1+4*sin(t*2.7+x),x*3*sin(t*2.1),0]}
     P['brazoL']={'r':[-22+4*sin(t*1.8),0,6]}; P['brazoR']={'r':[-22+58*brazo+4*sin(t*2.2),0,-6-10*brazo]}; P['pinzaR']={'r':[-30*brazo+10*sin(t*3)*(1-brazo),0,0]}; P['pinzaL']={'r':[8*sin(t*2.6),0,0]}; P['antena']={'r':[6*sin(t*7.3)*(.3+al)-tilt*.3,5*sin(t*6.1)*(.3+al),0]}; return P
 def loc(xy,ru,l): a=np.radians(ru-90); return np.array([xy[0]+l[0]*cos(a)-l[1]*sin(a),xy[1]+l[0]*sin(a)+l[1]*cos(a),l[2]])

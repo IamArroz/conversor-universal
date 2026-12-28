@@ -12,4 +12,5 @@ python sonido$K.py "$ECO_OUT2/musica$K.wav" "$ECO_OUT2/efectos$K.wav"
 python narrador.py mezcla $K "${ECO_VOCES:-$ECO_OUT2/voces}" "$ECO_OUT2/musica$K.wav" "$ECO_OUT2/efectos$K.wav" "$ECO_OUT2/$C.wav"
 python pelicula2.py jobs --w $W --spp 9
 ./render2.sh $C $W
+python pelicula2.py parches --w $W --spp 9; JOBS=p ./render2.sh $C $W
 ./componer2.sh $C "$ECO_OUT2/$C.wav" "$ECO_OUT2/ECO_$C.mp4" $W

@@ -1,6 +1,8 @@
 """ECO vertical 9:16 a 120 fps — orquestador. El capitulo se elige con ECO_CAP=planos1v | planos2.
   python pelicula2.py jobs [--w 3840] [--spp 10] [--planos S1,S2] [--ralo 1]   trabajos de Blender (claves + vectores)
+  python pelicula2.py parches [--planos S7]                                     trabajos de los trozos calculados fotograma a fotograma (parches.py)
   python pelicula2.py comp A B salida.mp4 [--w 3840]                           compone [A,B) a 120 fps
+  python pelicula2.py retoca A B salida.mp4 anterior.mp4                       rehace solo los fotogramas con parche de un tramo ya montado
   python pelicula2.py foto f1,f2,.. hoja.jpg [--w 960] [--col 3]"""
 import sys, json, os, subprocess, glob, time
 import importlib
@@ -8,7 +10,7 @@ CAP=os.environ.get('ECO_CAP','planos2'); PL=importlib.import_module(CAP); global
 import pelicula as P1, sombra as SB, marte as MT
 from pelicula import disco, gauss, bokeh, pega, texto
 dims=lambda W:(W,int(round(W*16/9/2))*2)   # vertical
-import inter as IT
+import inter as IT, parches as PA
 from ritmo import completa, afina
 from inter import instante
 arg=lambda k,d: type(d)(sys.argv[sys.argv.index(k)+1]) if k in sys.argv else d
@@ -33,6 +35,17 @@ def caja(s,W,H,rf=False):
         if z<.12: return 0,0,W,H
         k=W/(2*tx*z); x,y=W/2+(d@r)*k,H/2-(d@u)*k; X+=[x-m*k,x+m*k]; Y+=[y-m*k,y+m*k]
     return max(min(X),0),max(min(Y),0),min(max(X),W),min(max(Y),H)
+def marco(s,out,A_,B_,rf,mapa,c=None): # un fotograma de un trabajo de Blender. c: recorte en px (si no, todo el personaje)
+    cam=s['cam']; fw,r,u=cam_basis(cam['pos'],cam['tgt'],cam.get('roll',0)); p=np.asarray(cam['pos'],float)
+    if rf: p,fw,u=espejo(cam)
+    x0,y0,x1,y1=c or caja(s,A_,B_,rf); f=dict(out=out,cam=p,fwd=fw,up=u,tanx=float(np.tan(np.radians(cam['fov'])/2)),crop=[max(x0-3,0)/A_,1-min(y1+3,B_)/B_,min(x1+3,A_)/A_,1-max(y0-3,0)/B_])
+    for k in('noa','viejo','pix','exp_noa','exp_viejo','oculta','cl_noa','cl_viejo','alta_viejo','baja_viejo','baliza','limpio','ojo','luces','sunE'): 
+        if k in s: f[k]=s[k]
+    if 'foco' in s and not rf: f['dof']=list(s['foco'])
+    if s['hd']=='pf': f['hdri']=mapa
+    return J(f)
+def trabajo(s0,L,est,W,RW,RH,rf,spp): oc=s0.get('oculta',[]); return dict(res=list(dims(int(W*.40)//2*2)) if rf else [RW,RH],spp=max(spp-3,4) if rf else s0.get('spp',spp),hdri=next(f for f in L if not f.get('fantasma')).get('hdri',est),mundoE=s0.get('mundoE',2.3 if s0['world'].get('mode',0)==2 else 1),sun=list(map(float,SOL['dir'])),sunCol=list(SOL['col']),sunE=SOL['E'] if s0['world'].get('mode',0)!=3 else 0,noa='noa' in s0 and 'noa' not in oc,viejo='viejo' in s0,pix='pix' in s0 and 'pix' not in oc,frames=L)
+def _cara(s,oc): k='noa' if 'noa' in s and 'noa' not in oc else 'viejo'; R_,p=RG.mundo(s[k],'cabeza'); return tuple(p+R_@np.array([0,.02,.148]))      # desde donde se mira el mundo para iluminar
 def trabajos():
     W=arg('--w',2160); spp=arg('--spp',10); solo=arg('--planos',''); ralo=arg('--ralo',1); os.makedirs(f'{OUT}/pers{W}',exist_ok=True); os.makedirs(f'{OUT}/hdri',exist_ok=True); JD=f'{OUT}/jobs{W}'; os.makedirs(JD,exist_ok=True)
     for q in glob.glob(JD+'/*.json'):
@@ -43,19 +56,11 @@ def trabajos():
         if ya and not vista: q=[v[0] for v in ya.values()]; T=completa(FN[n],sorted({*q,*[x for x in T if min(abs(x-y) for y in q)>.13 or x in(T[0],T[-1])]}),FN[n](.01).get('salto',72)*1.4)      # se aprovecha lo ya hecho
         if not vista: k=lambda t:f'{int(round(t*12000)):06d}'; T=[q[0] for q in afina(FN[n],[ya.get(k(t),[t,T[i-1] if i else None,T[i+1] if i+1<len(T) else None]) for i,t in enumerate(T)],arg('--px',5.))]      # y se anaden poses donde dos vecinas no coincidirian
         S=[FN[n](t) for t in T]; s0=FN[n](d*.5); RW,RH=dims(int(W*.5*s0.get('escala',1))//2*2);  oc=s0.get('oculta',[])
-        def hp(s): k='noa' if 'noa' in s and 'noa' not in oc else 'viejo'; R_,p=RG.mundo(s[k],'cabeza'); return tuple(p+R_@np.array([0,.02,.148]))
+        hp=lambda s:_cara(s,oc)
         est=f'{OUT}/hdri/{s0["hd"]}.hdr'
         if s0['hd']!='pf' and (not os.path.exists(est) or s0['hd']==n): hdri(est,hp(s0),threads=4,**{k:v for k,v in s0['world'].items() if k in LUZMUNDO})
         mapa=lambda i:f'{OUT}/hdri/{n}_{int(round(T[i]*12000)):06d}.hdr'
-        def cuadro(i,rf):
-            s=S[i]; cam=s['cam']; A_,B_=(dims(int(W*.40)//2*2) if rf else (RW,RH)); fw,r,u=cam_basis(cam['pos'],cam['tgt'],cam.get('roll',0)); p=np.asarray(cam['pos'],float)
-            if rf: p,fw,u=espejo(cam)
-            x0,y0,x1,y1=caja(s,A_,B_,rf); f=dict(out=fclave(W,n,T[i],'r' if rf else ''),cam=p,fwd=fw,up=u,tanx=float(np.tan(np.radians(cam['fov'])/2)),crop=[max(x0-3,0)/A_,1-min(y1+3,B_)/B_,min(x1+3,A_)/A_,1-max(y0-3,0)/B_])
-            for k in('noa','viejo','pix','exp_noa','exp_viejo','oculta','cl_noa','cl_viejo','alta_viejo','baja_viejo','baliza','limpio','ojo','luces','sunE'): 
-                if k in s: f[k]=s[k]
-            if 'foco' in s and not rf: f['dof']=list(s['foco'])
-            if s['hd']=='pf': f['hdri']=mapa(i)
-            return J(f)
+        cuadro=lambda i,rf:marco(S[i],fclave(W,n,T[i],'r' if rf else ''),*(dims(int(W*.40)//2*2) if rf else (RW,RH)),rf,mapa(i))
         ii=[i for i in range(len(T)) if i%ralo==(ralo//2 if ralo>1 else 0)]
         if '--en' in sys.argv: ii=sorted({int(np.argmin(np.abs(np.array(T)-float(x)))) for x in sys.argv[sys.argv.index('--en')+1].split(',')})
         falta={rf:[i for i in ii if vista or not os.path.exists(fclave(W,n,T[i],'r' if rf else ''))] for rf in((False,True) if s0.get('refl') else (False,))}
@@ -72,9 +77,26 @@ def trabajos():
                 if ralo==1 and '--en' not in sys.argv:
                     for k in range(max(q[0]-1,0),min(q[-1]+2,len(L))): f=cuadro(L[k],rf); f['fantasma']=k not in q; L_.append(f)
                 else: L_=[cuadro(L[k],rf) for k in q]
-                json.dump(dict(res=list(dims(int(W*.40)//2*2)) if rf else [RW,RH],spp=max(spp-3,4) if rf else s0.get('spp',spp),hdri=next(f for f in L_ if not f.get('fantasma')).get('hdri',est),mundoE=s0.get('mundoE',2.3 if s0['world'].get('mode',0)==2 else 1),sun=list(map(float,SOL['dir'])),sunCol=list(SOL['col']),sunE=SOL['E'] if s0['world'].get('mode',0)!=3 else 0,noa='noa' in s0 and 'noa' not in oc,viejo='viejo' in s0,pix='pix' in s0 and 'pix' not in oc,frames=L_),open(f'{JD}/{n}_{"r" if rf else "a"}{c:02d}.json','w'))
+                json.dump(trabajo(s0,L_,est,W,RW,RH,rf,spp),open(f'{JD}/{n}_{"r" if rf else "a"}{c:02d}.json','w'))
         for i in ii: ya.setdefault(f'{int(round(T[i]*12000)):06d}',[T[i],None if vista or i==0 else T[i-1],None if vista or i==len(T)-1 else T[i+1]])
         json.dump(ya,open(findice(W,n),'w')); print(n,len(ii),'claves',sum(not os.path.exists(fclave(W,n,T[i])) for i in ii),'por hacer',RW,'+reflejo' if s0.get('refl') else '',flush=True)
+def trabajos_parches():
+    """trabajos de Blender de los parches (parches.py): un trozo pequeno por fotograma, sin vectores"""
+    W=arg('--w',2160); spp=arg('--spp',10); solo=arg('--planos',''); JD=f'{OUT}/jobs{W}'+arg('--dir','p'); os.makedirs(JD,exist_ok=True); [os.remove(q) for q in glob.glob(JD+'/*.json')]
+    for n,d in PLANOS[:-1]:
+        if solo and n not in solo.split(','): continue
+        s0=FN[n](d*.5); RW,RH=dims(int(W*.5*s0.get('escala',1))//2*2); oc=s0.get('oculta',[]); est=f'{OUT}/hdri/{s0["hd"]}.hdr'; L=[]; hechos=0
+        for k in range(int(round(d*120))):
+            t=k/120; s=FN[n](t); mapa=f'{OUT}/hdri/{n}_{int(round(t*12000)):06d}.hdr'
+            for z,(P,h) in PA.zonas(CAP,n,t,s,RW,RH).items():
+                c=PA.recorte(P,h,RW,RH); out=fclave(W,n,t,'_'+z)
+                if c[2]-c[0]<20 or c[3]-c[1]<20: continue
+                if os.path.exists(out): hechos+=1; continue
+                if s0['hd']=='pf' and not os.path.exists(mapa): hdri(mapa,_cara(s,oc),W=1024,n=360,threads=arg('--hilos',4),**{k:v for k,v in s['world'].items() if k in LUZMUNDO})
+                L.append(marco(s,out,RW,RH,False,mapa,c))
+        nc=max(1,round(len(L)/arg('--tam',28))) if L else 0
+        for c in range(nc): json.dump(trabajo(s0,L[c::nc],est,W,RW,RH,False,spp),open(f'{JD}/{n}_p{c:02d}.json','w'))
+        if L or hechos: print(n,len(L),'parches por hacer',hechos,'hechos',flush=True)
 _T={}
 def claves(n,W,rf=''): # poses disponibles: (instantes, [anterior, siguiente], ancho)
     if (n,W,rf) not in _T:
@@ -94,6 +116,14 @@ def cascos(n,t,rf=''): # donde cae cada casco en pantalla: (x, y, radio) en frac
         _CS[n,t]=tuple(o)
     return _CS[n,t]
 def personaje(n,t,W,rf=''):
+    q=_personaje(n,t,W,rf)
+    if rf or q is None: return q
+    w=claves(n,W)[2]; H_,W_=q[2]
+    for z,(P,h) in PA.zonas(CAP,n,t,FN[n](t),W_,H_).items():
+        fn=fclave(w,n,t,'_'+z)
+        if os.path.exists(fn): q=PA.pega(q,fn,P,h,cascos(n,t))
+    return q
+def _personaje(n,t,W,rf=''):
     T,q,w=claves(n,W,rf)
     if not len(T): return None
     i=int(np.clip(np.searchsorted(T,t+1e-6)-1,0,len(T)-1)); j=min(i+1,len(T)-1); g=lambda k:fclave(w,n,T[k],rf)
@@ -214,10 +244,30 @@ def comp(a,b,sal):
         ff.stdin.write(fotograma(k,W).tobytes())
         if (k-a)%20==19: print(sal[-9:],k-a+1,'/',b-a,round((time.time()-t0)/(k-a+1),2),'s/f',flush=True)
     ff.stdin.close(); ff.wait(); print('FIN',sal,ff.returncode,flush=True); sys.exit(ff.returncode)
+def retoca(a,b,sal,base):
+    """Rehace en un tramo ya montado solo los fotogramas que llevan parche; los demas se copian del tramo anterior (sin pasar por RGB)"""
+    W=arg('--w',2160); H=dims(W)[1]; Y=W*H*3//2; crudo=['-f','rawvideo','-pix_fmt','yuv420p','-s',f'{W}x{H}']; dec=subprocess.Popen(['ffmpeg','-loglevel','error','-threads','1','-i',base,*crudo[:4],'-'],stdout=subprocess.PIPE)
+    ff=subprocess.Popen(['ffmpeg','-y','-loglevel','error',*crudo,'-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-r','120','-i','-','-c:v','libx265','-preset',arg('--preset','superfast'),'-crf',str(arg('--crf',14)),'-pix_fmt','yuv420p','-tag:v','hvc1','-x265-params','log-level=error:keyint=120:open-gop=0:pools=1:frame-threads=1:colorprim=bt709:transfer=bt709:colormatrix=bt709','-video_track_timescale','120000',sal],stdin=subprocess.PIPE); t0=time.time(); m=0
+    for k in range(a,b):
+        q=dec.stdout.read(Y); n,t=en(k); s=FN[n](t)
+        if len(q)<Y: print('falta imagen',k,flush=True); sys.exit(2)
+        if any(os.path.exists(fclave(claves(n,W)[2],n,t,'_'+z)) for z in PA.zonas(CAP,n,t,s,*dims(W))): m+=1; q=subprocess.run(['ffmpeg','-loglevel','error','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv',*crudo[:4],'-'],input=fotograma(k,W).tobytes(),stdout=subprocess.PIPE).stdout; assert len(q)==Y
+        ff.stdin.write(q)
+    ff.stdin.close(); ff.wait(); dec.wait(); print('FIN',sal,ff.returncode,m,'rehechos',round(time.time()-t0),'s',flush=True); sys.exit(ff.returncode)
+def pendientes():
+    """tramos ya montados con algun parche calculado despues"""
+    W=arg('--w',2160); S=set()
+    for f in glob.glob(f'{OUT}/pers{W}/*_*_*.exr'):
+        n,i,_=os.path.basename(f).split('_'); a=(int(round(INI[n]*120))+int(i)//100)//120*120; g=f'{OUT}/tramos{W}/{a:04d}.mp4'
+        if os.path.exists(g+'.ok') and os.path.getmtime(f)>os.path.getmtime(g): S.add(a)
+    print(*sorted(S),sep='\n')
 if __name__=='__main__':
     m=sys.argv[1]; cv2.setNumThreads(1)
     if m=='jobs': trabajos()
+    elif m=='parches': trabajos_parches()
     elif m=='comp': comp(int(sys.argv[2]),int(sys.argv[3]),sys.argv[4])
+    elif m=='pendientes': pendientes()
+    elif m=='retoca': retoca(int(sys.argv[2]),int(sys.argv[3]),sys.argv[4],sys.argv[5])
     elif m=='foto':
         NT=4; W=arg('--w',540); I=[]; Lf=[int(q) for q in sys.argv[2].split(',')]
         for q in Lf: g=fotograma(q,W,False); cv2.putText(g,f'{en(q)[0]} {en(q)[1]:.2f}',(10,24),0,.6,(255,255,255),1,cv2.LINE_AA) if len(Lf)>1 else 0; I.append(g)
