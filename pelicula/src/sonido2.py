@@ -37,11 +37,11 @@ for k in range(15): # rafagas que pasan rozando
 pon(shepard(6.6,1,.10)*env(int(6.6*SR),.3,.02)*np.interp(q_(6.6),[0,2.0,2.5,5.0,6.2],[1,.9,.40,.45,1]),0,1,.3); pon(sub(D-12,6.5,.4,.05),0,.34); pon(riser(3.1,140,1500,.75),3.38,.8,.3)
 # oceano nocturno: aire inmenso, agua lamiendo, burbujas sueltas, insectos de cristal
 am=C([(0,0),(6.5,0),(8.3,.12),(9.8,1),(46.8,1),(46.87,0),(50,0)]); w=ruido(T,2); g1=lento(.35,4); g2=lento(.8,5)
-pon((flt(w,[90,520],'band',1)*(.35+.5*g1[:,None])*.42+flt(w,[500,1600],'band',1)*(.05+.22*g2[:,None]**2)*.30)*am[:,None],0,.62)
+pon((flt(w,[90,520],'band',1)*(.35+.5*g1[:,None])*.42+flt(w,[500,1600],'band',1)*(.05+.22*g2[:,None]**2)*.30)*am[:,None],0,.62 if muestra('oceano') is None else .42)
 oc=muestra('oceano',can=2)
 if oc is not None: L=len(oc); f=int(.6*SR); y=np.zeros((N+3*L,2)); e=env(L,.6,.6,1.)[:,None]; k=0
 while oc is not None and k*(L-f)<N: y[k*(L-f):k*(L-f)+L]+=oc*e; k+=1
-if oc is not None: pon(nivel(y[:N],-20)*am[:,None],0,.75)
+if oc is not None: pon(nivel(y[:N],-17)*am[:,None],0,.80)
 sw=.5+.5*np.sin(2*pi*(t/5.3+.25*np.sin(2*pi*t/17.)))
 pon(flt(ruido(T,2),[110,620],'band',1)*((sw**2.2)*am)[:,None],0,.17,.1); pon(np.stack([granos(T,lambda q:260*np.interp(q,t[::4800],((sw**3)*am)[::4800]),380,2600,8,.9) for _ in(0,1)],1),0,.40,.3)     # el mar respira: olas largas y burbujeo en cada cresta
 ol=barrido(ruido(T,2),420+520*lento(.9,6),.8,'band')*(lento(.9,7)[:,None]**3)*am[:,None]; pon(ol,0,.42,.12)
