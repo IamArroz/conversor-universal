@@ -4,7 +4,7 @@ import numpy as np, cv2
 import rig as RG, inter as IT
 from actuacion import proj
 TRAMOS={'planos1v':{'S3':[('pieL',4.88,4.965)],'S7':[('manoR',2.26,2.43),('manoR',2.82,3.26),('manoR',3.76,4.10)]},
-        'planos2':{'S3':[('ojos',.53,.79),('manoR',1.44,1.76),('manoR',3.23,3.55)]}}      # (pieza, desde, hasta) en segundos del plano
+        'planos2':{'S3':[('ojos',.53,.79)]}}      # (pieza, desde, hasta) en segundos del plano
 _a=np.linspace(0,2*np.pi,28,endpoint=False)
 OJO=np.concatenate([[(.104*np.cos(u),.150*np.sqrt(max(1-(.1/.150)**2*np.cos(u)**2-(.086/.139)**2*np.sin(u)**2,.01)),.012+.090*np.sin(u)) for u in _a],[(.066*np.cos(u),.142,.012+.057*np.sin(u)) for u in _a],[(0,.157,.012)]])      # aro y cupula de cristal
 def _dedos(q): return [(f'mano{q}',(0,0,0)),(f'mano{q}',(0,.03,-.05)),(f'mano{q}',(0,-.03,-.05)),(f'pulgar{q}',(0,0,0)),(f'pulgab{q}',(0,0,0)),(f'pulgab{q}',(0,0,-.03))]+[(f'{l}{q}{k}',(0,0,0)) for l in 'def' for k in range(4)]+[(f'f{q}{k}',(0,0,-RG.FAL[k][2])) for k in range(4)]
