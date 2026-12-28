@@ -48,7 +48,7 @@ for k,(at,d,g) in enumerate(gus): q=q_(d); u=q/d; e=np.sin(pi*u)**2; x=barrido(r
 AR=[(k,m) for k in range(12) if (m:=muestra(f'arena_{k}')) is not None]
 def paso(g,p,fu,lejos=0.):
     x=bota(1.,p,fu); 
-    if AR: m=AR[rng.integers(len(AR))][1]; v=rng.uniform(.94,1.06); y=np.interp(np.arange(0,len(m)-1,v),np.arange(len(m)),m); y=pan(nivel(y,-15),p); n=max(len(x),len(y)); z=np.zeros((n,2)); z[:len(x)]+=x*.55; z[:len(y)]+=y; x=z
+    if AR: m=AR[rng.integers(len(AR))][1]; v=rng.uniform(.94,1.06); y=np.interp(np.arange(0,len(m)-1,v),np.arange(len(m)),m); y=pan(nivel(y,-14),p); n=max(len(x),len(y)); z=np.zeros((n,2)); z[:len(x)]+=x*.72; z[:len(y)]+=y; x=z
     return (flt(x,16000/(1+lejos/5),'low',1) if lejos>4 else x)*g
 def marcha_son(n,A,g):
     for at,pie,xy,fu in A:
@@ -106,7 +106,7 @@ for at,d,f in((25.4,3.0,.45),(29.4,2.7,.55)): pon(st(piedra(d,lambda q:f*np.sin(
 # ================================================================ ESCENA 6: despierta
 q=q_(7.); GR=lambda q:np.clip((q-1.2)/3.2,0,1)*.65+.35*np.clip((q-3.6)/3,0,1)
 pie_=muestra('piedra'); x=piedra(7.,GR,1.,.9)*.9
-if pie_ is not None: y=np.tile(pie_,int(np.ceil(7.2*SR/len(pie_))))[:len(x)]; x=x*.5+nivel(y,-14)*GR(q)
+if pie_ is not None: y=np.tile(pie_,int(np.ceil(7.2*SR/len(pie_))))[:len(x)]; x=x*.6+nivel(y,-10)*GR(q)
 pon(np.stack([x,np.roll(x,int(.011*SR))],1),32.,.40,.2,.7); pon(np.stack([flt(ruido(14.4),95)]*2,1)*np.interp(q_(14.4),[0,1,6,7,11.3,11.6,14.2,14.4],[0,.25,.9,.35,.55,1.7,2.0,0])[:,None],32.1,.9)
 for k in range(22): u=k/21; at=I['S6']+.9+4.4*u**.9; pon(pan(modos(.5,(150+46*k,212+70*k,390+110*k),(16,20,28))*.5+flt(ruido(.5),[900,5000],'band',1)*np.exp(-q_(.5)*80)*.4,(-1)**k*.55),at,.105*(.6+.6*u),.3,.5); mus(cristal(50+k*1.5,1.2,.030,(-1)**k*.6),at,1,.6,.9)       # cada simbolo del aro se enciende
 pon(cerrojo(1.,-.3,1.15),33.00,.30,.2,.6); pon(cerrojo(1.,.3,1.),34.92,.42,.2,.6); pon(cerrojo(1.,0,.82),36.12,.62,.2,.7); pon(cerrojo(1.,.2,.9),37.9,.40,.2,.6)

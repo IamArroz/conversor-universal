@@ -22,8 +22,13 @@ def susto(at,g=1.):
 AG=[m for k in range(12) if (m:=muestra(f'agua_{k}')) is not None]
 def entra_pie(g,p,lejos=0.,tam=1.): # entra el pie en el agua
     x=chapoteo(1.,tam,p)
-    if AG: m=AG[rng.integers(len(AG))]; v=rng.uniform(.93,1.05)/tam**.25; y=pan(nivel(np.interp(np.arange(0,len(m)-1,v),np.arange(len(m)),m),-15),p); n=max(len(x),len(y)); z=np.zeros((n,2)); z[:len(x)]+=x*.55; z[:len(y)]+=y; x=z
+    if AG: m=AG[rng.integers(len(AG))]; v=rng.uniform(.93,1.05)/tam**.25; y=pan(nivel(np.interp(np.arange(0,len(m)-1,v),np.arange(len(m)),m),-14),p); n=max(len(x),len(y)); z=np.zeros((n,2)); z[:len(x)]+=x*.72; z[:len(y)]+=y; x=z
     return (flt(x,15000/(1+lejos/6),'low',1) if lejos>4 else x)*g
+AS=[m for k in range(6) if (m:=muestra(f'arrastre_{k}')) is not None]
+def saca_pie(g=1.,p=0.): # el pie sale arrastrando agua
+    x=salida(1.,p)
+    if AS: y=AS[rng.integers(len(AS))]; y=pan(nivel(np.interp(np.arange(0,len(y)-1,rng.uniform(1.,1.2)),np.arange(len(y)),y),-19),p); n=max(len(x),len(y)); z=np.zeros((n,2)); z[:len(x)]+=x*.7; z[:len(y)]+=y; x=z
+    return x*g
 # =============================================================== AMBIENTES
 # tunel: tres vientos con efecto Doppler que cruzan de lado a lado
 tw=ruido(T,2); e1=C([(0,.9),(.8,.55),(4.5,.75),(6.3,1.5),(6.5,0),(50,0)]); a=barrido(tw,260+700*lento(1.6,1)+900*C([(0,0),(6.5,1),(50,1)]),.9,'band'); pon(a*e1[:,None]*np.stack([.6+.4*np.sin(2*pi*.55*t),.6-.4*np.sin(2*pi*.55*t)],1),0,.34,.2)
@@ -103,14 +108,14 @@ def marcha_son(n,t0,off,xo,dur,g,mus):
     for q0,pie,y,x in PL.pisadas(0,t0+dur+1):
         at=q0-t0
         if not -.05<at<dur: continue
-        p,gg=donde(n,min(max(at,0),dur-.01),(xo+x,y+off,0)); pon(entra_pie(.8+.25*rng.random(),p,0.,1.+.2*rng.random()),I[n]+at,g*gg,.22,.05); pon(salida(.9,p*.8),I[n]+at+.38,g*gg*.62,.2); pon(tela(.36,.7,p*.6,70),I[n]+at+.22,.17*gg)
+        p,gg=donde(n,min(max(at,0),dur-.01),(xo+x,y+off,0)); pon(entra_pie(.8+.25*rng.random(),p,0.,1.+.2*rng.random()),I[n]+at,g*gg,.22,.05); pon(saca_pie(.9,p*.8),I[n]+at+.38,g*gg*.62,.2); pon(tela(.36,.7,p*.6,70),I[n]+at+.22,.17*gg)
         pon(metal((710+60*rng.random(),1290,2210),.16,.05,p*.5,40),I[n]+at+.05,.5*gg,.2)
         if mus:
             m=ESC[k%len(ESC)]; k+=1; M.pon(cristal(m,2.6,.5,p*.7),I[n]+at+.02,.26*mus,.5,.9); [M.pon(cristal(m+dm,1.8,.3,p*.7+(-1)**j*.3),I[n]+at+.10+.085*j,.13*mus,.6,1.) for j,dm in enumerate((12,19,24))]
 marcha_son('S4',4*PL.TP,40-PL.V*4*PL.TP,0,6.,.60,1.); marcha_son('S6',2*PL.TP,174.5-PL.V*2*PL.TP,32.6,4.,.52,.38)
 # las pisadas que no son suyas: mas pesadas, a destiempo, y cada una toca una nota de la senal
 for k,(q0,x,y) in enumerate(PL.FANT):
-    p,gg=donde('S4',min(q0,5.95),(x,y,0)); at=I['S4']+q0; pon(entra_pie(1.15,p,5.,1.35),at,.80*gg+.10,.45,.35); pon(salida(1.,p*.8),at+.45,.42*gg,.3,.2); m=(69,74,72)[k%3]; M.pon(cristal(m,3.0,.5,p,2.4),at+.03,.24,.6,1.1); M.pon(cristal(m-12+.35,2.4,.4,p,2.),at+.05,.16,.6,1.1); pon(impacto(.5,.5,70,34),at,.30,.1)
+    p,gg=donde('S4',min(q0,5.95),(x,y,0)); at=I['S4']+q0; pon(entra_pie(1.15,p,5.,1.35),at,.80*gg+.10,.45,.35); pon(saca_pie(1.,p*.8),at+.45,.42*gg,.3,.2); m=(69,74,72)[k%3]; M.pon(cristal(m,3.0,.5,p,2.4),at+.03,.24,.6,1.1); M.pon(cristal(m-12+.35,2.4,.4,p,2.),at+.05,.16,.6,1.1); pon(impacto(.5,.5,70,34),at,.30,.1)
 M.pon(cuerda(D+37,2.9,1.3,.5,2600,.14),I['S4']+3.1,.030,.4,.9); M.pon(cuerda(D+43,2.5,1.3,.5,2900,.14),I['S4']+3.5,.024,.4,.9)
 # medusa colosal: pulso de campana, cantos y tentaculos que rozan el agua
 s5=I['S5']; q=q_(6.6); pu=np.clip(np.sin((q+20)*1.15),0,1)**2; pon(pan(flt(ruido(6.6),150)*pu*3.2+np.sin(2*pi*41*q)*pu*.45,0)*np.interp(q,[0,.8,5.6,6.6],[0,1,.8,0])[:,None],s5-.3,.55,.2,.3)
@@ -140,7 +145,7 @@ pon(np.concatenate([burbuja(300,.5,.1),np.zeros(200),flt(ruido(.05),[1500,5000],
 # titulo: gota que cae y despierta la estrella
 pon(gota(74,1.,.4),47.12,.42,.7,.8); pon(gota(81,.6,-.3),48.55,.18,.8,.9); pon(gota(69,.5,.1),49.15,.12,.8,.9); pon(riser(.5,300,900,.18),46.72 if False else 47.0,.0)
 def nombre(at,g,lado=0.): # «Noa», la misma voz de la senal; llega precedida por su propio eco del reves
-    x=muestra('noa')
+    x=muestra('noa2'); x=muestra('noa') if x is None else x                      # en el primer capitulo era un susurro; aqui ya tiene voz
     if x is None: x=np.concatenate([np.zeros(int(.02*SR)),dice('oa',.75)])
     x=nivel(flt(x,[420,5200],'band',1),-19); r=reverb(np.stack([np.concatenate([x[::-1],np.zeros(SR)])]*2,1),((300,1.6),(1500,1.8),(5000,1.2)),.001,2.,7)[::-1]; k=int(SR*.9)+len(x); r=r[-k-int(.1*SR):]; r=r*np.linspace(0,1,len(r))[:,None]**1.5; pon(r/max(np.abs(r).max(),1e-6)*.16,at-len(r)/SR+.12,g,.3,.3); pon(pan(np.tanh(x*2.4)*.5,lado),at,g,.5,1.0); pon(pan(x*.5,-lado),at+.19,g*.35,.5,.8)
 nombre(48.75,.85,.3)

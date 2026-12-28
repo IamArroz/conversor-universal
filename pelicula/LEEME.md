@@ -18,7 +18,7 @@ Vertical 9:16 · 2160×3840 · 120 fps · 50 s por capítulo · sonido 48 kHz es
 | 120 fps | `src/ritmo.py`, `src/inter.cpp`, `src/inter.py` | poses clave repartidas según el movimiento (hasta 120 por segundo donde es rápido) + vectores de movimiento + profundidad; se añaden poses hasta que dos vecinas coinciden al reconstruir lo de en medio |
 | Sombras | `src/sombra.py`, `src/sombra.cpp` | la malla posada se proyecta desde el sol y desde el astrolabio en cada fotograma; penumbra según la distancia y oclusión de contacto en arena y agua |
 | Composición | `src/pelicula2.py` | reflejos, polvo, rocas, bloom, grano, rótulos |
-| Sonido | `src/sintesis.py`, `src/sonido1.py`, `src/sonido2.py` | música y efectos programados, sincronizados con pisadas, gestos e impacto; admite una biblioteca de efectos grabados (`ECO_SONIDOS`) |
+| Sonido | `src/sintesis.py`, `src/sonido1.py`, `src/sonido2.py` | música y efectos programados, sincronizados con pisadas, gestos e impacto; admite una biblioteca de efectos grabados: carpeta `ECO_SONIDOS` con `respira`, `arena_0…`, `agua_0…`, `arrastre_0…`, `meteoro`, `explosion`, `piedra`, `viento`, `visor`, `oceano`, `noa` y `noa2` (wav o mp3); lo que falte se sintetiza |
 | Narración | `GUIONES.md`, `src/voces.py`, `src/narrador.py` | voz de ElevenLabs colocada frase a frase; la música cede sitio al hablar; −14 LUFS |
 
 Los personajes, la cámara y los efectos se calculan a 120 por segundo. El mundo se traza a 60 por segundo y los fotogramas intermedios se reconstruyen con la cámara, la profundidad y el movimiento del agua y del aro. Los personajes se renderizan en poses clave (8–120 por segundo según la acción) a media resolución y se interpolan.
