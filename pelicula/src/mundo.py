@@ -9,9 +9,9 @@ class P(C.Structure):
      ('fog',f),('dust',f),('ringC',f*3),('ringRot',f),('ringVis',f),('ringA',f*2),('ringOn',f),('portal',f),('beam',f),('shock',f),('exposure',f),
      ('planetDir',f*3),('planetR',f),('smoke',f*3),('smokeOn',f),('actor',f*4),('actor2',f*4),('W',i),('H',i),('hmN',i),('mode',i),('volSteps',i),
      ('trees',f*64),('nTrees',i),('med',f*32),('nMed',i),('rip',f*128),('nRip',i),('gate',f*5),('beacon',f*4),('aurora',f),('tun',f),
-     ('smU',f*6),('smV',f*6),('smS',f*6),('smC',f*6),('smH',f*2),('smK',f*2),('nSm',i),('smN',i),('aoC',f*2),('aoH',f),('aoN',i),('hue',f*256),('nHue',i),('hueB',f*4),('senda',f*4),('roca',f*512),('nRoca',i),('dev',f*4),('marte',f),('mon',C.POINTER(f)),('smD0',C.POINTER(f)),('smD1',C.POINTER(f)),('aoD',C.POINTER(f)),('met',f*12),('metR',f),('metF',f),('metOn',f),('orb',C.POINTER(f)),('tsue',C.POINTER(C.c_uint32)),('tcan',C.POINTER(C.c_uint32)),('tond',C.POINTER(C.c_uint32)),('suelo',f),('arena',f),('monl',C.POINTER(C.c_uint32))]
+     ('smU',f*6),('smV',f*6),('smS',f*6),('smC',f*6),('smH',f*2),('smK',f*2),('nSm',i),('smN',i),('aoC',f*2),('aoH',f),('aoN',i),('hue',f*256),('nHue',i),('hueB',f*4),('senda',f*4),('roca',f*512),('nRoca',i),('dev',f*4),('marte',f),('mon',C.POINTER(f)),('smD0',C.POINTER(f)),('smD1',C.POINTER(f)),('aoD',C.POINTER(f)),('met',f*12),('metR',f),('metF',f),('metOn',f),('orb',C.POINTER(f)),('tsue',C.POINTER(C.c_uint32)),('tcan',C.POINTER(C.c_uint32)),('tond',C.POINTER(C.c_uint32)),('suelo',f),('arena',f),('monl',C.POINTER(C.c_uint32)),('cie',C.POINTER(f)),('azc',f),('azr',f),('cnA',i),('cnE',i)]
 lib=C.CDLL(D+'/libmundo.so'); fp=C.POINTER(f)
-lib.render_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,fp,i,i]; lib.aa_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,fp,i,i]; lib.aa_rows.restype=i
+lib.render_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,fp,i,i]; lib.aa_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,fp,i,i]; lib.aa_rows.restype=i; lib.mapa_cielo2.argtypes=[C.POINTER(P),fp,i,i]; lib.reproyecta.argtypes=[fp,fp,fp,i,i,fp,fp,fp,fp,fp,fp,i,i,f,fp,i,i,i,i,fp]
 N=4096; CELL=1.0
 def pnoise(rng,n,cells,oct=4,gain=.5):
     out=np.zeros((n,n),np.float32); a=1; tot=0
@@ -103,10 +103,38 @@ def params(W,H,cam,**k):
     if p.marte>.5 and p.mode==0: p.tsue,p.tcan,p.tond=suelo_horneado(); p.suelo=float(os.environ.get('ECO_SUELO','1')); p.arena=float(k.get('arena',1))
     if p.metOn>.5: p.orb=relieve_orbital()
     return p
+def mapa_cielo(p,threads=1,paso=.10):
+    """Aurora y via lactea del fotograma en un mapa (azimut x elevacion): cambian despacio y son lo mas caro del cielo"""
+    fw,r,u=[np.array(a[:]) for a in(p.fwd,p.rgt,p.upv)]; q=np.array([fw+r*x*p.tanx+u*y*p.tany for x in np.linspace(-1,1,5) for y in np.linspace(-1,1,9)]); q/=np.linalg.norm(q,axis=1)[:,None]; az=np.degrees(np.arctan2(q[:,1],q[:,0])); c=np.degrees(np.arctan2(fw[1],fw[0])); da=(az-c+180)%360-180
+    if q[:,2].max()>.93 or abs(da).max()>120: c,an=0.,360.
+    else: a,b=da.min()-16,da.max()+16; c+=(a+b)/2; an=b-a
+    p.azc,p.azr=np.radians(c),np.radians(an); p.cnA,p.cnE=int(an/paso),int(90/paso); m=np.empty((p.cnE,p.cnA,8),np.float32); o=m.ctypes.data_as(fp); ks=[(y,min(y+32,p.cnE)) for y in range(0,p.cnE,32)]; go=lambda k:lib.mapa_cielo2(C.byref(p),o,*k)
+    if threads>1:
+        with ThreadPoolExecutor(threads) as ex: list(ex.map(go,ks))
+    else: [go(k) for k in ks]
+    p.cie=o; return m
+def _cam(p): return np.array([*p.cam,*p.fwd,*p.rgt,*p.upv,p.tanx,p.tany],np.float32)
+NITIDO=-1.0   # nucleo cubico algo mas vivo que Catmull-Rom: compensa lo que se ablanda al promediar dos fotogramas
+_F={}
+def _gris(h): x=np.maximum(cv2.resize(h,(h.shape[1]//2,h.shape[0]//2),interpolation=cv2.INTER_AREA)@np.array([.3,.55,.15],np.float32),0); return (255*np.sqrt(x/(x+.12))).astype(np.uint8)
+def entre(p0,a,p1,b,pm):
+    """Fotograma intermedio: a=(img,prof) visto con p0 y b con p1 -> visto con la camara pm. Lo quieto se reproyecta con su profundidad; el agua y el anillo, que se mueven solos, con el movimiento medido en la imagen"""
+    H,W=a[1].shape; o=np.empty((H,W,3),np.float32); d=np.empty((H,W),np.float32); q=[_cam(x) for x in(p0,p1,pm)]; F=None; cx=(0,0,0,0); es=np.zeros(4,np.float32); fw,r,u=[np.array(v[:]) for v in(pm.fwd,pm.rgt,pm.upv)]
+    py=lambda v:(1-(v@u)/(max(v@fw,1e-3)*pm.tany))*.5*H; px=lambda v:((v@r)/(max(v@fw,1e-3)*pm.tanx)+1)*.5*W; caja=None
+    if pm.mode==2: hz=np.array([fw[0],fw[1],0]); hz=hz/np.linalg.norm(hz); caja=(0,min(py(hz+r*s*pm.tanx*np.array([1,1,0])) for s in(-1,1))-40,W,H); es[3]=-1
+    elif pm.ringVis>.5 and pm.ringOn>.01:
+        c=np.array(pm.ringC[:])-np.array(pm.cam[:]); R=212.; es[:]=(*pm.ringC,R); z=c@fw
+        caja=(0,0,W,H) if z<R*1.2 else (px(c)-R/z/pm.tanx*.56*W,py(c)-R/z/pm.tany*.56*H,px(c)+R/z/pm.tanx*.56*W,py(c)+R/z/pm.tany*.56*H)
+    if caja is not None:
+        x0,y0,x1,y1=[int(np.clip(v,0,m))//32*32 for v,m in zip(caja,(W,H,W+31,H+31))]; x1,y1=min(x1,W),min(y1,H)
+        if x1-x0>=128 and y1-y0>=128:
+            dis=_F.setdefault('d',cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_FAST)); g=dis.calc(_gris(a[0][y0:y1,x0:x1]),_gris(b[0][y0:y1,x0:x1]),None); F=np.ascontiguousarray(cv2.GaussianBlur(g,(0,0),2.),np.float32); cx=(x0//2,y0//2,F.shape[1],F.shape[0])
+    lib.reproyecta(*[x.ctypes.data_as(fp) for x in q],W,H,*[x.ctypes.data_as(fp) for x in(a[0],a[1],b[0],b[1],o,d)],0,H,NITIDO,F.ctypes.data_as(fp) if F is not None else None,*cx,es.ctypes.data_as(fp)); return np.maximum(o,0,out=o),d
 def render(p,threads=4,aa=True,aux=None):
     """aux: matriz (H,W,3) opcional que recibe (fresnel, pendiente x, pendiente y) del agua"""
     W,H=p.W,p.H; ax=aux.ctypes.data_as(fp) if aux is not None else None; rgb=np.empty((H,W,3),np.float32); dep=np.empty((H,W),np.float32); a=rgb.ctypes.data_as(fp); d=dep.ctypes.data_as(fp); b=16
     rows=[(y,min(y+b,H)) for y in range(0,H,b)]
+    if p.mode==2: cie=mapa_cielo(p,threads)
     def go(q): lib.render_rows(C.byref(p),_h,_a,a,d,ax,*q)
     if threads>1:
         with ThreadPoolExecutor(threads) as ex: list(ex.map(go,rows))
@@ -117,6 +145,8 @@ def render(p,threads=4,aa=True,aux=None):
     if threads>1:
         with ThreadPoolExecutor(threads) as ex: c=sum(ex.map(g2,rows))
     else: c=sum(g2(q) for q in rows)
+    m=~np.isfinite(out[...,1])
+    if m.any(): out[m]=np.nan_to_num(rgb[m],nan=0,posinf=60,neginf=0)
     return out,dep
 def filmico(x):
     """Curva filmica tipo ACES con desaturacion suave en altas luces"""
@@ -135,7 +165,8 @@ def acabado(hdr,seed,threads=1,bloom=.10,streak=.5,vig=.42,ca=.0007,grain=.030,s
         if min(im.shape[:2])>16: im=cv2.resize(im,(im.shape[1]//2,im.shape[0]//2),interpolation=cv2.INTER_AREA)
     b/=tot; hi=np.maximum(q-thr,0); hi=np.minimum(hi,14); hi=cv2.GaussianBlur(hi,(0,0),.8)
     st=np.zeros_like(q)
-    for sg,w in((10,.45),(45,.35),(150,.30)): st+=w*cv2.GaussianBlur(hi,(0,0),sigmaX=sg,sigmaY=.75,borderType=cv2.BORDER_CONSTANT)
+    for sg,w,k in((10,.45,1),(45,.35,3),(150,.30,10)):   # destello anamorfico: los desenfoques anchos se hacen con menos columnas
+        r=cv2.GaussianBlur(hi if k==1 else cv2.resize(hi,(max(bW//k,8),bH),interpolation=cv2.INTER_AREA),(0,0),sigmaX=sg/k,sigmaY=.75,borderType=cv2.BORDER_CONSTANT); st+=w*(r if k==1 else cv2.resize(r,(bW,bH),interpolation=cv2.INTER_LINEAR))
     st*=np.array(streakTint,np.float32); hdr=np.ascontiguousarray(hdr,np.float32); b=np.ascontiguousarray(b,np.float32); st=np.ascontiguousarray(st,np.float32)
     p=Post(); d=dict(W=W,H=H,bW=bW,bH=bH,bloom=bloom,streak=streak,vig=vig,ca=ca,grain=grain,sat=sat,contrast=contrast,fade=fade,white=white,seed=seed,tint=tint,lift=lift)
     for a,v in d.items(): setv(getattr(p,a),v) if hasattr(v,'__len__') else setattr(p,a,v)

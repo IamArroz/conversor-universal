@@ -126,17 +126,36 @@ def titulo(t,W,H,blanco=False):
     dy=0 if not blanco else 0
     for tx,px,y,a,c in((tx1,.030,.512,sm(1.1+.2*blanco,1.7+.2*blanco,t),(1.,1.,1.)),('CONTINUARÁ',.026,(.585 if blanco else .800),sm(1.6+.3*blanco,2.1+.3*blanco,t),tuple(np.clip(T_,0,1)))): m=texto(tx,int(W*px),'Medium',W*px*.55); hh,ww=m.shape; y=int(H*y)-hh//2; x=(W-ww)//2; im[y:y+hh,x:x+ww]=im[y:y+hh,x:x+ww]*(1-m[...,None]*a)+m[...,None]*np.array(c,np.float32)*.85*a
     return im
+mundo_w=lambda s,n,t:{**s['world'],**(MT.mundo(PL,n,t) if CAP=='planos1v' else {})}
+reduce_=lambda s:4 if s.get('desenfoque',0)>=14 else 2 if s.get('desenfoque',0)>=5 else 1
+_B={}   # mundos ya calculados (fotogramas pares) para reconstruir los impares
+def calcula(fr,W):
+    """Mundo de un fotograma (HDR, profundidad, camara) con los reflejos de los personajes en el agua y el desenfoque del plano"""
+    n,t=en(fr); s=FN[n](t); _,H=dims(W); r=reduce_(s); bl=s.get('desenfoque',0); p=params(W//r,H//r,s['cam'],**mundo_w(s,n,t)); (SB.pon(p,s) if r<4 else None); ax=np.zeros((p.H,p.W,3),np.float32) if s.get('refl') else None; hdr,dep=render(p,NT,aux=ax); np.nan_to_num(hdr,copy=False,nan=0,posinf=60,neginf=0)
+    if ax is not None:
+        q=personaje(n,t,W,'r')
+        if q is not None:
+            A,(y0,y1,x0,x1),(h0,w0)=q; full=np.zeros((h0,w0,4),np.float32); full[y0:y1,x0:x1]=A; full=full[:,::-1]; k=w0/p.W; yy,xx=np.mgrid[:p.H,:p.W].astype(np.float32); K=p.W*.30/p.tanx; fw=np.array(p.fwd[:2]); fw/=np.linalg.norm(fw)+1e-6; rt=np.array(p.rgt[:2]); gx,gy=ax[...,1],ax[...,2]; mx=(xx+.5+(gx*rt[0]+gy*rt[1])*K)*k-.5; my=(yy+.5-(gx*fw[0]+gy*fw[1])*K)*k-.5; R_=cv2.remap(np.ascontiguousarray(full),mx.astype(np.float32),my.astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT); Fz=ax[...,:1]; hdr=hdr*(1-R_[...,3:]*Fz*.92)+np.minimum(R_[...,:3],30)*Fz*p.exposure
+    if bl: hdr=bokeh(np.minimum(hdr,18),bl*W/2700/r)
+    if r>1: hdr=cv2.resize(hdr,(W,H),interpolation=cv2.INTER_CUBIC if r==2 else cv2.INTER_LINEAR); hdr=np.maximum(hdr,0)
+    return hdr,dep,p
+def mundo_en(fr,W):
+    """El mundo se calcula a 60 imagenes/s; las intermedias se reconstruyen con la camara y la profundidad (los personajes van aparte, a 120)"""
+    n,t=en(fr); s=FN[n](t)
+    if reduce_(s)>1 or s['world'].get('mode',0) not in(0,2) or os.environ.get('ECO_DIRECTO'): return calcula(fr,W)
+    def par(k):
+        if k not in _B:
+            while len(_B)>1: _B.pop(min(_B))
+            _B[k]=calcula(k,W)
+        return _B[k]
+    if fr%2==0: h,d,p=par(fr); return h.copy(),d,p
+    if en(fr-1)[0]!=n or en(fr+1)[0]!=n: return calcula(fr,W)
+    a,b=par(fr-1),par(fr+1); p=params(W,dims(W)[1],s['cam'],**mundo_w(s,n,t)); return *entre(a[2],a[:2],b[2],b[:2],p),p
 def fotograma(fr,W,barras=True):
     n,t=en(fr); s=FN[n](t); _,H=dims(W); post=dict(s.get('post',{}))
     if 'titulo' in s: D_=DUR[n]; bl_=s.get('blanco',False); hdr=titulo(t,W,H,bl_); post=dict(fade=1-sm(D_-.38,D_-.04,t),bloom=.16,streak=.9,vig=.15,thr=1.3,grain=.018,streakTint=tuple(np.array(TITULO[1])))
     else:
-        w=dict(s['world']); mar=w.get('mode',0)==2; w.update(MT.mundo(PL,n,t) if CAP=='planos1v' else {}); bl=s.get('desenfoque',0); r=4 if bl>=14 else 2 if bl>=5 else 1; p=params(W//r,H//r,s['cam'],**w); (SB.pon(p,s) if r<4 else None); ax=np.zeros((p.H,p.W,3),np.float32) if s.get('refl') else None; hdr,dep=render(p,NT,aux=ax); np.nan_to_num(hdr,copy=False,nan=0,posinf=60,neginf=0)
-        if ax is not None:
-            q=personaje(n,t,W,'r')
-            if q is not None:
-                A,(y0,y1,x0,x1),(h0,w0)=q; full=np.zeros((h0,w0,4),np.float32); full[y0:y1,x0:x1]=A; full=full[:,::-1]; k=w0/p.W; yy,xx=np.mgrid[:p.H,:p.W].astype(np.float32); K=p.W*.30/p.tanx; fw=np.array(p.fwd[:2]); fw/=np.linalg.norm(fw)+1e-6; rt=np.array(p.rgt[:2]); gx,gy=ax[...,1],ax[...,2]; mx=(xx+.5+(gx*rt[0]+gy*rt[1])*K)*k-.5; my=(yy+.5-(gx*fw[0]+gy*fw[1])*K)*k-.5; R_=cv2.remap(np.ascontiguousarray(full),mx.astype(np.float32),my.astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT); Fz=ax[...,:1]; hdr=hdr*(1-R_[...,3:]*Fz*.92)+np.minimum(R_[...,:3],30)*Fz*p.exposure
-        if bl: hdr=bokeh(np.minimum(hdr,18),bl*W/2700/r)
-        if r>1: hdr=cv2.resize(hdr,(W,H),interpolation=cv2.INTER_CUBIC if r==2 else cv2.INTER_LINEAR); hdr=np.maximum(hdr,0)
+        w=mundo_w(s,n,t); mar=w.get('mode',0)==2; hdr,dep,p=mundo_en(fr,W)
         if CAP=='planos1v': MT.portal1(hdr,dep,s,n,t,W,H); MT.polvo_pasos(hdr,PL,s,n,t,W,H,False)
         if s.get('rocas'): P1.S6P=PL.S6P; P1.rocas(hdr,dep,s,W,H)
         IT.DOF='foco' in s; q=personaje(n,t,W) if 'noa' in s or 'viejo' in s else None
