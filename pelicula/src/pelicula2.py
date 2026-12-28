@@ -9,7 +9,7 @@ import pelicula as P1, sombra as SB, marte as MT
 from pelicula import disco, gauss, bokeh, pega, texto
 dims=lambda W:(W,int(round(W*16/9/2))*2)   # vertical
 import inter as IT
-from ritmo import completa
+from ritmo import completa, afina
 from inter import instante
 arg=lambda k,d: type(d)(sys.argv[sys.argv.index(k)+1]) if k in sys.argv else d
 OUT=os.environ.get('ECO_OUT2','/tmp/eco_out2')+'/'+CAP; NT=1
@@ -40,11 +40,13 @@ def trabajos():
     for n,d in PLANOS[:-1]:
         if (solo and n not in solo.split(',')) or 'noa' not in FN[n](.01) and 'viejo' not in FN[n](.01): continue
         ya=json.load(open(findice(W,n))) if os.path.exists(findice(W,n)) else {}; ya={k:v for k,v in ya.items() if os.path.exists(fclave(W,n,v[0]))}; vista=ralo>1 or '--en' in sys.argv; T=tiempos(n)
-        if ya and not vista: q=[v[0] for v in ya.values()]; T=completa(FN[n],sorted({*q,*[x for x in T if min(abs(x-y) for y in q)>.07 or x in(T[0],T[-1])]}),FN[n](.01).get('salto',72))      # se aprovecha lo ya hecho
+        if ya and not vista: q=[v[0] for v in ya.values()]; T=completa(FN[n],sorted({*q,*[x for x in T if min(abs(x-y) for y in q)>.13 or x in(T[0],T[-1])]}),FN[n](.01).get('salto',72)*1.4)      # se aprovecha lo ya hecho
+        if not vista: k=lambda t:f'{int(round(t*12000)):06d}'; T=[q[0] for q in afina(FN[n],[ya.get(k(t),[t,T[i-1] if i else None,T[i+1] if i+1<len(T) else None]) for i,t in enumerate(T)],arg('--px',5.))]      # y se anaden poses donde dos vecinas no coincidirian
         S=[FN[n](t) for t in T]; s0=FN[n](d*.5); RW,RH=dims(int(W*.5*s0.get('escala',1))//2*2);  oc=s0.get('oculta',[])
         def hp(s): k='noa' if 'noa' in s and 'noa' not in oc else 'viejo'; R_,p=RG.mundo(s[k],'cabeza'); return tuple(p+R_@np.array([0,.02,.148]))
         est=f'{OUT}/hdri/{s0["hd"]}.hdr'
         if s0['hd']!='pf' and (not os.path.exists(est) or s0['hd']==n): hdri(est,hp(s0),threads=4,**{k:v for k,v in s0['world'].items() if k in LUZMUNDO})
+        mapa=lambda i:f'{OUT}/hdri/{n}_{int(round(T[i]*12000)):06d}.hdr'
         def cuadro(i,rf):
             s=S[i]; cam=s['cam']; A_,B_=(dims(int(W*.40)//2*2) if rf else (RW,RH)); fw,r,u=cam_basis(cam['pos'],cam['tgt'],cam.get('roll',0)); p=np.asarray(cam['pos'],float)
             if rf: p,fw,u=espejo(cam)
@@ -52,20 +54,22 @@ def trabajos():
             for k in('noa','viejo','pix','exp_noa','exp_viejo','oculta','cl_noa','cl_viejo','alta_viejo','baja_viejo','baliza','limpio','ojo','luces','sunE'): 
                 if k in s: f[k]=s[k]
             if 'foco' in s and not rf: f['dof']=list(s['foco'])
-            if s['hd']=='pf': f['hdri']=f'{OUT}/hdri/{n}_{i:03d}.hdr'
+            if s['hd']=='pf': f['hdri']=mapa(i)
             return J(f)
         ii=[i for i in range(len(T)) if i%ralo==(ralo//2 if ralo>1 else 0)]
         if '--en' in sys.argv: ii=sorted({int(np.argmin(np.abs(np.array(T)-float(x)))) for x in sys.argv[sys.argv.index('--en')+1].split(',')})
+        falta={rf:[i for i in ii if vista or not os.path.exists(fclave(W,n,T[i],'r' if rf else ''))] for rf in((False,True) if s0.get('refl') else (False,))}
         if s0['hd']=='pf':
-            for i in ii: hdri(f'{OUT}/hdri/{n}_{i:03d}.hdr',hp(S[i]),W=1024,n=360,threads=4,**{k:v for k,v in S[i]['world'].items() if k in LUZMUNDO})
-        for rf in((False,True) if s0.get('refl') else (False,)):
-            tam=(16 if not rf else 26) if ralo==1 and '--en' not in sys.argv else 99; nc=max(1,round(len(ii)/tam))
+            for i in sorted({i for q in falta.values() for i in q}): hdri(mapa(i),hp(S[i]),W=1024,n=360,threads=4,**{k:v for k,v in S[i]['world'].items() if k in LUZMUNDO})
+        for rf,pd in falta.items():
+            if not pd: continue
+            tam=(16 if not rf else 26) if ralo==1 and '--en' not in sys.argv else 99; nc=max(1,round(len(pd)/tam))
             for c in range(nc):
-                q=ii[c*len(ii)//nc:(c+1)*len(ii)//nc]; L_=[]
+                q=pd[c*len(pd)//nc:(c+1)*len(pd)//nc]; L_=[]
                 if ralo==1 and '--en' not in sys.argv:
                     for i in range(max(q[0]-1,0),min(q[-1]+2,len(T))): f=cuadro(i,rf); f['fantasma']=i not in q; L_.append(f)
                 else: L_=[cuadro(i,rf) for i in q]
-                json.dump(dict(res=list(dims(int(W*.40)//2*2)) if rf else [RW,RH],spp=max(spp-3,4) if rf else s0.get('spp',spp),hdri=L_[0].get('hdri',est),mundoE=s0.get('mundoE',2.3 if s0['world'].get('mode',0)==2 else 1),sun=list(map(float,SOL['dir'])),sunCol=list(SOL['col']),sunE=SOL['E'] if s0['world'].get('mode',0)!=3 else 0,noa='noa' in s0 and 'noa' not in oc,viejo='viejo' in s0,pix='pix' in s0 and 'pix' not in oc,frames=L_),open(f'{JD}/{n}_{"r" if rf else "a"}{c:02d}.json','w'))
+                json.dump(dict(res=list(dims(int(W*.40)//2*2)) if rf else [RW,RH],spp=max(spp-3,4) if rf else s0.get('spp',spp),hdri=next(f for f in L_ if not f.get('fantasma')).get('hdri',est),mundoE=s0.get('mundoE',2.3 if s0['world'].get('mode',0)==2 else 1),sun=list(map(float,SOL['dir'])),sunCol=list(SOL['col']),sunE=SOL['E'] if s0['world'].get('mode',0)!=3 else 0,noa='noa' in s0 and 'noa' not in oc,viejo='viejo' in s0,pix='pix' in s0 and 'pix' not in oc,frames=L_),open(f'{JD}/{n}_{"r" if rf else "a"}{c:02d}.json','w'))
         for i in ii: ya.setdefault(f'{int(round(T[i]*12000)):06d}',[T[i],None if vista or i==0 else T[i-1],None if vista or i==len(T)-1 else T[i+1]])
         json.dump(ya,open(findice(W,n),'w')); print(n,len(ii),'claves',sum(not os.path.exists(fclave(W,n,T[i])) for i in ii),'por hacer',RW,'+reflejo' if s0.get('refl') else '',flush=True)
 _T={}

@@ -42,3 +42,38 @@ def completa(F,T,salto): # a una lista ya renderizada le intercala poses donde h
     for a,b,q in zip(T[:-1],T[1:],r):
         m=int(np.ceil(q/salto)); O+=[round(np.round((a+(b-a)*i/m)*FPS)/FPS,6) for i in range(1,m)] if m>1 and b-a>1.6/FPS else []
     return sorted({*T,*[x for x in O if min(abs(x-y) for y in T)>.4/FPS]})
+def _cuad(a,b,ta,tb,x): # misma curva que usa inter.py: parabola por la clave anterior, la propia y la siguiente
+    if a is None: return b*(x/tb)
+    if b is None: return a*(x/ta)
+    c=(b/tb-a/ta)/(tb-ta); return (b/tb-c*tb)*x+c*x*x
+def desfase(F,Q,W=2160,H=3840): # Q: [t, anterior, siguiente] de cada clave -> px que discrepan las dos claves vecinas al reconstruir los fotogramas de en medio (se veria doble)
+    C={}
+    def X(t):
+        t=round(t,6)
+        if t not in C: C[t]=_pant(F(t),W,H)
+        return C[t]
+    D=[]
+    for A,B in zip(Q[:-1],Q[1:]):
+        T=B[0]-A[0]; m=0.
+        if T>1.5/FPS:
+            for u in((.5,) if T<.05 else (.3,.5,.7)):
+                t=round((A[0]+u*T)*FPS)/FPS; k,Y=X(t); p=[]; vel=np.maximum(np.linalg.norm(X(B[0])[1][:,:2]-X(A[0])[1][:,:2],axis=1)/(T*FPS)/16,1)      # en lo que va muy deprisa se tolera algo mas
+                for K in(A,B):
+                    k0,Y0=X(K[0]); va=None if K[1] is None else X(K[1])[1][:,:2]-Y0[:,:2]; vb=None if K[2] is None else X(K[2])[1][:,:2]-Y0[:,:2]; p.append(Y0[:,:2]+_cuad(va,vb,None if K[1] is None else K[1]-K[0],None if K[2] is None else K[2]-K[0],t-K[0]))
+                v=(Y[:,2]>.35)&(Y[:,0]>-20)&(Y[:,0]<W+20)&(Y[:,1]>-20)&(Y[:,1]<H+20)
+                if v.any(): e=lambda a,b:float((np.linalg.norm(a-b,axis=1)/vel)[v].max()); m=max(m,e(p[0],p[1]),e(p[0],Y[:,:2]),e(p[1],Y[:,:2]))
+        D.append(m)
+    return np.array(D)
+def afina(F,Q,px=5.): # intercala poses hasta que ninguna pareja de vecinas discrepe mas de px al reconstruir lo de en medio. Q: [[t, anterior, siguiente],...]; devuelve la lista ampliada
+    Q=[list(q) for q in Q]
+    for _ in range(8):
+        D=desfase(F,Q); N=[]
+        for A,B,e in zip(Q[:-1],Q[1:],D):
+            n=int(round((B[0]-A[0])*FPS))
+            if e>px and n>=2:
+                m=min(n-1,1 if e<px*7 else 2 if e<px*24 else 3); f0=int(round(A[0]*FPS)); K=sorted({f0+int(round(n*(i+1)/(m+1))) for i in range(m)}-{f0,f0+n}); T=[A[0]]+[k/FPS for k in K]+[B[0]]; N+=[[T[i],T[i-1],T[i+1]] for i in range(1,len(T)-1)]
+        if not N: break
+        Q=sorted(Q+N,key=lambda q:q[0])
+        for i,q in enumerate(Q): # las poses nuevas apuntan a sus vecinas definitivas
+            if len(q)==3 and any(q is x for x in N) or len(q)==4: Q[i]=[q[0],Q[i-1][0],Q[i+1][0],1]
+    return [q[:3] for q in Q]

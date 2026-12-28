@@ -34,7 +34,9 @@ extern "C" void interpola(const f*A,const f*VA,const f*ZA,const f*B,const f*VB,c
     if(va&&vb){ // si el punto de origen pertenece a otra superficie (estaba tapado), esa muestra no vale
       auto ocl=[&](const f*Z,const Campo&c){ int X=(int)lroundf(x-c.dx[q]),Y=(int)lroundf(y-c.dy[q]); if(X<0||Y<0||X>=W||Y>=H) return true; f z=c.z[q],m=1e9f; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ int U=std::min(std::max(X+i,0),W-1),V=std::min(std::max(Y+j,0),H-1); m=std::min(m,fabsf(Z[(size_t)V*W+U]-z)); } return m>.045f*z; };
       bool oa=ocl(ZA,a),ob=ocl(ZB,b); if(oa!=ob){ P[q]=oa?1.f:0.f; continue; }
-      f d=a.z[q]-b.z[q],m=.03f*std::min(a.z[q],b.z[q])+.01f; P[q]=d>m?1.f:d<-m?0.f:al; }
+      // junto al borde de algo mas cercano el color viene mezclado: si la otra clave lo tiene limpio, se usa esa (si no, queda una linea fantasma)
+      auto sucio=[&](const f*Z,const Campo&c){ int X=(int)lroundf(x-c.dx[q]),Y=(int)lroundf(y-c.dy[q]); f z=c.z[q]*.968f-.004f; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ int U=std::min(std::max(X+i,0),W-1),V=std::min(std::max(Y+j,0),H-1); if(Z[(size_t)V*W+U]<z) return true; } return false; };
+      f d=a.z[q]-b.z[q],m=.03f*std::min(a.z[q],b.z[q])+.01f; P[q]=d>m?1.f:d<-m?0.f:al; if(fabsf(d)<=m&&al>.02f&&al<.98f){ bool sa=sucio(ZA,a),sb=sucio(ZB,b); if(sa!=sb) P[q]=sa?1.f:0.f; } }
     else { // solo visible en una clave: en la otra tenia que estar tapado. Si alli hay vacio, es un pixel espurio
       const f*M=va?B:A,*D=va?FA:FB; const Campo&c=va?a:b; int U=(int)lroundf(x-c.dx[q]),R=(int)lroundf(y-c.dy[q]);
       if(D&&U>=0&&R>=0&&U<W&&R<H){ size_t k=2*((size_t)R*W+U); int X=(int)lroundf(U+D[k]),Y=(int)lroundf(R+D[k+1]),r=3; f e=va?(1-al)/std::max(al,.02f):al/std::max(1-al,.02f); // posicion del punto en la otra clave
