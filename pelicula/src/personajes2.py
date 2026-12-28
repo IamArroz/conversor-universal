@@ -200,7 +200,7 @@ def noa(vieja=False):
     P,F=g.rejilla(lambda U,V:casq(.126*np.sin((U-.5)*pi),R(-38)+R(82)*V,.150,2.7,.1835),90,80); g.malla(P,F,vidrio('vidrio',(.95,.98,1.0),.015,.75 if not v else .9,v),H)
     if not v:   # visor dorado abatible
         G='dorado'; f2=lambda U,V:(lambda q:(q[0],q[1]-y0,q[2]-z0))(casq(.1335*np.sin((U-.5)*pi),R(-37)+R(80)*V,.1500,3.1,.1925)); P,F=g.rejilla(f2,100,90); g.malla(P,F,mat('dorado',(.95,.55,.18),.045,1,fino=(30,.00004)),G); bb=[(a,b-y0,c_-z0) for a,b,c_ in bor(.1345,40.5,.1500,3.1,.1925,7)]; g.tubo(G,d,bb,.0048,True,False)
-        for x in(-1,1): g.box(G,d,(x*.150,.055,.012),(.012,.120,.034),rot=(0,0,x*R(12)),bev=.004); g.cyl(G,mt,(x*.1660,0,0),.020,.014,(0,R(90),0),bev=.003); g.tornillos(G,o,(x*.1735,0,0),.012,6,(1,0,0),.0020)
+        for x in(-1,1): g.box(G,d,(x*.150,.055,.012),(.012,.120,.034),rot=(0,0,x*R(12)),bev=.004); g.cyl(G,mt,(x*.1668,0,0),.020,.018,(0,R(90),0),bev=.003); g.tornillos(G,o,(x*.1763,0,0),.012,6,(1,0,0),.0020)      # la bisagra sobresale del auricular: al ras, las dos caras se peleaban por verse
     for x in(-1,1):
         g.cyl(H,o,(x*.1600,-.006,.148),.044,.026,(0,R(90),0),bev=.006); g.tornillos(H,mt,(x*.1730,-.006,.148),.036,8,(1,0,0),.0026); 
         g.box(H,d,(x*.166,-.052,.222),(.034,.074,.034),rot=(R(10),0,x*R(-6)),bev=.008); 
@@ -249,7 +249,7 @@ def noa(vieja=False):
         g.box(pi_,gr,(0,.024,-.071),(.108,.205,.030),bev=.010); g.box(pt,gr,(0,.030,-.016),(.108,.095,.030),bev=.012); 
         for i in range(6): g.box(pi_,o,(0,-.062+i*.034,-.0865),(.106,.017,.012),bev=.003)
         for i in range(2): g.box(pt,o,(0,.020+i*.032,-.0315),(.100,.017,.012),bev=.003)
-        for i in range(3): g.tira(pi_,o,[(.056*np.sin(R(-95)+R(190)*u),.030+.022*i-.0*u,.030-.017*i-.050*(2*u-1)**4+.004) for u in np.linspace(0,1,17)],.014,.0045,[(np.sin(R(-95)+R(190)*u),0,np.cos(R(-95)+R(190)*u)) for u in np.linspace(0,1,17)]); g.box(pi_,mt,(0,.030+.022*i,.0385-.017*i),(.020,.014,.006),bev=.0015)
+        for i in range(3): g.tira(pi_,o,[(.056*np.sin(R(-95)+R(190)*u),.030+.022*i-.0*u,.030-.017*i-.050*(2*u-1)**4+.004) for u in np.linspace(0,1,17)],.014,.0045,[(np.sin(R(-95)+R(190)*u),0,np.cos(R(-95)+R(190)*u)) for u in np.linspace(0,1,17)]); g.box(pi_,mt,(0,.030+.022*i,.0385-.017*i),(.020,.0166,.006),bev=.0015)
     if v: maleza(g)
     return g
 def maleza(g):

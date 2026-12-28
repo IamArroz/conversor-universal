@@ -24,10 +24,10 @@ def huellas(PL,n,t):
     o,ru,T,par=c; L=[]
     for tk,pie,y,x in pisadas(T-34*TP,T):
         if tk>T+.01 or (par and n not in('S6','S7','S8') and tk>T-TP*.9): continue
-        L.append((x,y+.045,1. if pie=='R' else -1.,tk))
-    for q in(par or ()): L.append((q[0],q[1]+.045,1. if q[0]>0 else -1.,T))
+        L.append((x,y+.045,1. if pie=='R' else -1.,tk,max(1-(T-tk)/.15,0)**2))      # lo que le falta a la punta para apoyar: la huella se forma del talon a la punta
+    for q in(par or ()): L.append((q[0],q[1]+.045,1. if q[0]>0 else -1.,T,0.))
     H=[]
-    for x,y,s,tk in L[-62:]: k=int(round(tk/TP)); w=loc(o,ru,(x+.012*(h2(k,1)-.5),y+.03*(h2(k,2)-.5),0)); H.append((float(w[0]),float(w[1]),np.radians(ru-s*(5+5*h2(k,3))),s))
+    for x,y,s,tk,f in L[-62:]: k=int(round(tk/TP)); w=loc(o,ru,(x+.012*(h2(k,1)-.5),y+.03*(h2(k,2)-.5),0)); H.append((float(w[0]),float(w[1]),np.radians(ru-s*(5+5*h2(k,3))),s*(1+min(f,1.))))
     return H
 # ------------------------------------------------------------ rocas: reparto fijo en el mundo, seleccion fija por plano
 DENS=dict(S2=.10,S3=.30,S5=1.,S6=1.,S8=1.); _R={}
