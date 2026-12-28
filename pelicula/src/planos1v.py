@@ -4,7 +4,7 @@ from planos import PLANETA, ANILLO, giro, eco, cresta
 PLANOS=[('S1',7.),('S2',7.),('S3',5.5),('S4',5.5),('S5',7.),('S6',7.),('S7',4.5),('S8',3.),('S9',3.5)]
 INI,TOTAL,DUR,en=reloj(PLANOS)
 SOL=dict(dir=nrm([-.80,.56,.205]),col=(1,.527,.235),E=11.5)
-SUBS=[('S1',1.9,5.8,'Nos dijeron que en Marte no quedaba nadie.'),('S2',1.4,5.4,'Llevo tres días caminando detrás de una señal.'),('S3',.7,2.9,'No pide ayuda. No da coordenadas.'),('S3',2.9,5.2,'Solo repite una palabra.'),('S4',3.4,5.2,'Mi nombre.'),('S5',2.8,6.4,'Esto ya estaba aquí antes que nosotros.'),('S6',2.4,5.2,'Y al verme… despertó.'),('S7',.5,2.4,'PIX me pidió que corriera.',.672),('S7',2.4,3.8,'No corrí.',.672)]
+SUBS=[('S1',1.2,4.85,'Nos dijeron que en Marte… no quedaba nadie.'),('S2',1.4,5.4,'Llevo tres días caminando detrás de una señal.'),('S3',.7,2.9,'No pide ayuda. No da coordenadas.'),('S3',2.9,5.2,'Solo repite una palabra.'),('S4',3.4,5.2,'Mi nombre.'),('S5',2.8,6.4,'Esto ya estaba aquí antes que nosotros.'),('S6',2.4,5.2,'Y al verme… despertó.'),('S7',.5,2.4,'PIX me pidió que corriera.',.672),('S7',2.4,3.8,'No corrí.',.672)]
 TITULO=('CAPÍTULO UNO',(.30,.62,1.25))
 hz=lambda x,y:float(np.mean([altura(x+i,y+j) for i in(-.6,0,.6) for j in(-.6,0,.6)]))
 def suelo(s,o,ru,z): # apoya cada pie en la arena
@@ -12,7 +12,7 @@ def suelo(s,o,ru,z): # apoya cada pie en la arena
     for q in'LR': p=np.asarray(s['p'+q],float); w=o+(R_@np.array([p[0],p[1],0]))[:2]; s['p'+q]=(p[0],p[1],p[2]+float(altura(*w))-z-.012)
     return s
 def S1(t):
-    k=t/7.; return dict(cam=dict(pos=(-.03+.05*k,-.18,1.118-.004*k),tgt=(.02+.05*k,1.,.985-.02*k),fov=43-2.5*k,roll=-.08+.03*k),world=dict(mode=1,sun=nrm([-.90+.05*k,.34,-.06+.20*k]),planetDir=nrm([-.30,.8,.13]),planetR=.145,time=t),post=dict(fade=sm(.2,1.8,t),bloom=.13,streak=.75,thr=1.6,grain=.024),capsula=t)
+    k=t/7.; return dict(cam=dict(pos=(-.03+.05*k,-.18,1.118-.004*k),tgt=(.02+.05*k,1.,.985-.02*k),fov=43-2.5*k,roll=-.08+.03*k),world=dict(mode=1,sun=nrm([-.90+.05*k,.34,-.06+.20*k]),planetDir=nrm([-.30,.8,.13]),planetR=.145,time=t),post=dict(fade=sm(.2,1.8,t),bloom=.13,streak=.42,thr=10.,grain=.022),capsula=t)
 _c=None
 def tramo(): # recta sobre la cresta
     global _c

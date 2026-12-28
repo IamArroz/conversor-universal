@@ -44,9 +44,33 @@ def rocas(PL,n):
     O.sort(key=lambda q:-q[0]); _R[n]=[q for _,q in O[:64]]; return _R[n]
 def _lejos(cam,x,d): fw,r,u=cam_basis(cam['pos'],cam['tgt'],0); tx=np.tan(np.radians(cam['fov'])/2); v=fw+r*(2*x-1)*tx; v=v[:2]/np.linalg.norm(v[:2]); return np.asarray(cam['pos'])[:2]+v*d
 DEV=dict(S2=(.80,820,250,.85),S3=(.10,900,300,.8),S5=(.90,980,300,.8)); _D={}
+# ------------------------------------------------------------ escena 1: el meteorito y su impacto
+T0,TI=1.30,5.55; R0=.0023; _M={}      # entra en cuadro, toca el suelo, radio (radios planetarios)
+def _rayo_cam(cam,x,y): fw,r,u=cam_basis(cam['pos'],cam['tgt'],cam.get('roll',0)); tx=np.tan(np.radians(cam['fov'])/2); return np.asarray(cam['pos'],float),nrm(fw+r*(2*x-1)*tx+u*(1-2*y)*tx*16/9)
+def trayecto(PL): # recta 3D desde la esquina superior derecha hasta un punto real del suelo de Marte
+    if not _M:
+        o,d=_rayo_cam(PL.S1(TI)['cam'],.405,.722); b=d@o; _M['I']=nrm(o+d*(-b-np.sqrt(b*b-(o@o-1)))); o,d=_rayo_cam(PL.S1(T0)['cam'],1.045,.010); _M['S']=o+d*.125; _M['ph']=_rayo_cam(PL.S1(3.5)['cam'],.170,.262)[1]
+    return _M['S'],_M['I']
+def meteoro_en(PL,t):
+    S,I=trayecto(PL); q=(min(t,TI)-T0)/(TI-T0); u=q**1.32 if q>0 else q*.4; v=1.32*max(q,.02)**.32/(TI-T0); return S+(I-S)*u,nrm(I-S),float(np.linalg.norm(I-S)*v)
+def meteorito(PL,t):
+    M,d,v=meteoro_en(PL,t); al=float(np.linalg.norm(M)-1); he=1-sm(.030,.098,al); return dict(marte=1,planetDir=_M['ph'],planetR=.050,metOn=1,metR=R0,metF=max(0.,.070-al)*20,met=(*M,*d,v,he*5.2*(1+.12*sin(t*61)+.08*sin(t*97+1)),*_M['I'],t-TI if t>=TI else -1.))
+def chispas(img,cam,t,W,H): # escombros incandescentes que saltan del crater en arcos balisticos
+    e=t-TI
+    if not 0<e<1.6: return
+    I=_M['I']; e1=nrm(np.cross(I,[0,1,0])); e2=np.cross(I,e1); r=np.random.default_rng(12); Q=r.random((420,6)); k=W/2160.; J=np.zeros((H,W,3),np.float32); g=.075; m=None
+    for q in Q:
+        an=q[0]*2*pi; el=.45+.95*q[1]; v=.010+.075*q[2]**2.6; vh,vz=v*cos(el),v*sin(el); vida=min(2*vz/g,1.5*(.3+q[3]))
+        if e>vida: continue
+        P=[]
+        for a in np.linspace(max(e-.028-.030*q[4],0),e,5): p=I+(e1*cos(an)+e2*sin(an))*vh*a+I*(vz*a-g*a*a/2+.0010); P.append(proj(cam,W,H,p)[:2])
+        P=np.array(P); c=np.exp(-e/(.13+.30*q[5])); f=(1-e/vida)**.5; col=np.array([1.,.34+.45*c,.05+.50*c*c])*(6.0*c+.05)*f; x0,y0=P.min(0)-6; x1,y1=P.max(0)+7
+        if x0<0 or y0<0 or x1>=W or y1>=H: continue
+        x0,y0,x1,y1=int(x0),int(y0),int(x1),int(y1); I_=np.zeros((y1-y0,x1-x0),np.uint8); cv2.polylines(I_,[np.round((P-[x0,y0])*16).astype(np.int32)],False,255,max(1,int(round((1.0+1.4*q[4]**2)*k))),cv2.LINE_AA,4); J[y0:y1,x0:x1]+=(I_.astype(np.float32)/255)[...,None]*col.astype(np.float32); m=(min(x0,m[0]),min(y0,m[1]),max(x1,m[2]),max(y1,m[3])) if m else (x0,y0,x1,y1)
+    if m: x0,y0,x1,y1=max(m[0]-12,0),max(m[1]-12,0),min(m[2]+12,W),min(m[3]+12,H); Z=J[y0:y1,x0:x1]; img[y0:y1,x0:x1]+=Z*.75+cv2.GaussianBlur(Z,(0,0),2.4*k)*.9
 def mundo(PL,n,t):
     """campos extra del renderizador para el plano n"""
-    if n=='S1': return dict(marte=1,planetDir=nrm([-.215,.8,.150]),planetR=.050)
+    if n=='S1': return meteorito(PL,t)
     if n=='S9': return {}
     e=dict(marte=1,planetDir=az(75.5,29),planetR=.034 if n=='S5' else .046); H=huellas(PL,n,t); R=rocas(PL,n)
     c=camino(PL,n,t)

@@ -126,19 +126,6 @@ def titulo(t,W,H,blanco=False):
     dy=0 if not blanco else 0
     for tx,px,y,a,c in((tx1,.030,.512,sm(1.1+.2*blanco,1.7+.2*blanco,t),(1.,1.,1.)),('CONTINUARÁ',.026,(.585 if blanco else .800),sm(1.6+.3*blanco,2.1+.3*blanco,t),tuple(np.clip(T_,0,1)))): m=texto(tx,int(W*px),'Medium',W*px*.55); hh,ww=m.shape; y=int(H*y)-hh//2; x=(W-ww)//2; im[y:y+hh,x:x+ww]=im[y:y+hh,x:x+ww]*(1-m[...,None]*a)+m[...,None]*np.array(c,np.float32)*.85*a
     return im
-def capsula(img,t,W,H,fin_xy): # reentrada en vertical
-    if t<1.4: return
-    b=np.zeros((H//2,W//2,3),np.float32); w,h=W/2,H/2; k=W/2160; X1,Y1=fin_xy
-    def pos(q): u=np.clip((q-1.4)/4.9,0,1); v=1-(1-u)**1.5; return w*(1.02+(X1-1.02)*v),h*(.02+(Y1-.02)*(.93*v+.07*v*v)),u
-    x,y,u=pos(t); fin=1-sm(6.15,6.45,t); heat=sm(.15,.8,u); per=1.35-.85*u; r=np.random.default_rng(int(t*24)); ru=np.convolve(r.random(420),np.ones(9)/9,'same')
-    for i in range(400):
-        j=i*.275; q=t-j*.0135*(1+j*.012)
-        if q<1.4: break
-        a,c,_=pos(q); f=np.exp(-j/(18+22*heat)); s=(1.5+j*.050)*k*per; gauss(b,a,c,max(s,.7),np.array([2.6,1.15+.7*np.exp(-j/6),.45+1.6*np.exp(-j/5)])*f*(.55+.9*ru[i])*.32*(.12+1.3*heat)*fin)
-    gauss(b,x,y,3.4*k*per+.4,np.array([9,8,8.])*(.25+2.2*heat)*fin); gauss(b,x,y,18*k*per,np.array([1.0,.55,.35])*(heat*.9)*fin)
-    fl=sm(6.2,6.42,t)*(1-sm(6.45,6.98,t)); X_,Y_,_=pos(6.3)
-    if fl>0: gauss(b,X_,Y_,22*k,np.array([10,6.5,4.])*fl); gauss(b,X_,Y_,90*k,np.array([.9,.45,.25])*fl)
-    img+=cv2.resize(b,(W,H),interpolation=cv2.INTER_LINEAR)
 def fotograma(fr,W,barras=True):
     n,t=en(fr); s=FN[n](t); _,H=dims(W); post=dict(s.get('post',{}))
     if 'titulo' in s: D_=DUR[n]; bl_=s.get('blanco',False); hdr=titulo(t,W,H,bl_); post=dict(fade=1-sm(D_-.38,D_-.04,t),bloom=.16,streak=.9,vig=.15,thr=1.3,grain=.018,streakTint=tuple(np.array(TITULO[1])))
@@ -166,7 +153,7 @@ def fotograma(fr,W,barras=True):
         if s.get('motas') and mar: hdr+=cv2.resize(luciernagas(s,W,H,t+INI[n]),(W,H),interpolation=cv2.INTER_LINEAR)
         elif s.get('motas'): hdr+=cv2.resize(P1.motas(s,W,H,t+INI[n]),(W,H),interpolation=cv2.INTER_LINEAR)
         salpica(hdr,s,n,t,W,H)
-        if 'capsula' in s: x_,y_,_=proj(s['cam'],1,1,np.array([.02,.62,.78])); capsula(hdr,t,W,H,(.40,.585))
+        if 'capsula' in s: MT.chispas(hdr,s['cam'],t,W,H)
         src=None
         if 'capsula' in s: src=(proj(s['cam'],W,H,np.array(s['cam']['pos'])+np.array(w['sun'])*50),(1,.85,.7),1.)
         elif w.get('portal',0)>.05 and n!='S7': src=(proj(s['cam'],W,H,np.array(w['ringC'])),(.5,.8,1.2),w['portal']*.8)

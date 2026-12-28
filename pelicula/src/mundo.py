@@ -9,7 +9,7 @@ class P(C.Structure):
      ('fog',f),('dust',f),('ringC',f*3),('ringRot',f),('ringVis',f),('ringA',f*2),('ringOn',f),('portal',f),('beam',f),('shock',f),('exposure',f),
      ('planetDir',f*3),('planetR',f),('smoke',f*3),('smokeOn',f),('actor',f*4),('actor2',f*4),('W',i),('H',i),('hmN',i),('mode',i),('volSteps',i),
      ('trees',f*64),('nTrees',i),('med',f*32),('nMed',i),('rip',f*128),('nRip',i),('gate',f*5),('beacon',f*4),('aurora',f),('tun',f),
-     ('smU',f*6),('smV',f*6),('smS',f*6),('smC',f*6),('smH',f*2),('smK',f*2),('nSm',i),('smN',i),('aoC',f*2),('aoH',f),('aoN',i),('hue',f*256),('nHue',i),('hueB',f*4),('senda',f*4),('roca',f*512),('nRoca',i),('dev',f*4),('marte',f),('mon',C.POINTER(f)),('smD0',C.POINTER(f)),('smD1',C.POINTER(f)),('aoD',C.POINTER(f))]
+     ('smU',f*6),('smV',f*6),('smS',f*6),('smC',f*6),('smH',f*2),('smK',f*2),('nSm',i),('smN',i),('aoC',f*2),('aoH',f),('aoN',i),('hue',f*256),('nHue',i),('hueB',f*4),('senda',f*4),('roca',f*512),('nRoca',i),('dev',f*4),('marte',f),('mon',C.POINTER(f)),('smD0',C.POINTER(f)),('smD1',C.POINTER(f)),('aoD',C.POINTER(f)),('met',f*12),('metR',f),('metF',f),('metOn',f),('orb',C.POINTER(f))]
 lib=C.CDLL(D+'/libmundo.so'); fp=C.POINTER(f)
 lib.render_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,fp,i,i]; lib.aa_rows.argtypes=[C.POINTER(P),fp,fp,fp,fp,fp,i,i]; lib.aa_rows.restype=i
 N=4096; CELL=1.0
@@ -61,6 +61,20 @@ def montanas():
             np.save(fn+f'.{os.getpid()}.npy',o); os.replace(fn+f'.{os.getpid()}.npy',fn)
         _mon=np.load(fn,mmap_mode='r')
     return _mon.ctypes.data_as(fp)
+_orb=None
+def relieve_orbital():
+    """relieve de Marte visto desde la orbita (orbita.isph) con su piramide; se hornea una vez y se comparte entre procesos"""
+    global _orb
+    if _orb is None:
+        fn=CACHE+'/marte_orbita2.npy'; w,h=8192,6912
+        if not os.path.exists(fn):
+            lib.hornea_orb.argtypes=[fp,i,i]; lib.reduce_orb.argtypes=[fp,fp,i,i,i]; tam=[(w>>l)*(h>>l) for l in range(5)]; o=np.empty(sum(tam),np.float32); pt=lambda k:C.cast(o.ctypes.data+4*k,fp)
+            with ThreadPoolExecutor(4) as ex:
+                list(ex.map(lambda y:lib.hornea_orb(pt(0),y,min(y+32,h)),range(0,h,32))); a=0
+                for l in range(1,5): b=a+tam[l-1]; list(ex.map(lambda y:lib.reduce_orb(pt(a),pt(b),w>>l,y,min(y+64,h>>l)),range(0,h>>l,64))); a=b
+            np.save(fn+f'.{os.getpid()}.npy',o); os.replace(fn+f'.{os.getpid()}.npy',fn)
+        _orb=np.load(fn,mmap_mode='r')
+    return _orb.ctypes.data_as(fp)
 def nrm(v): v=np.asarray(v,float); return v/np.linalg.norm(v)
 def cam_basis(pos,tgt,roll=0):
     fw=nrm(np.subtract(tgt,pos)); r=nrm(np.cross(fw,[0,0,1])); u=np.cross(r,fw); c,s=np.cos(roll),np.sin(roll); return fw,c*r+s*u,-s*r+c*u
@@ -78,6 +92,7 @@ def params(W,H,cam,**k):
         if hasattr(getattr(p,a),'__len__'): setv(getattr(p,a),v)
         else: setattr(p,a,v)
     if p.marte>.5: p.mon=montanas()
+    if p.metOn>.5: p.orb=relieve_orbital()
     return p
 def render(p,threads=4,aa=True,aux=None):
     """aux: matriz (H,W,3) opcional que recibe (fresnel, pendiente x, pendiente y) del agua"""
