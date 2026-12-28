@@ -5,13 +5,13 @@ La clave nunca se escribe aqui: la pone el proxy de la sesion, o la variable ELE
 Cada frase se guarda junto a un .json con el texto usado: al repetir, solo se generan las que falten o hayan cambiado."""
 import sys, os, re, json, subprocess, tempfile, unicodedata, difflib, urllib.parse, numpy as np
 import narrador as N
-API=os.environ.get('ELEVEN_URL','https://api.elevenlabs.io'); CLAVE=os.environ.get('ELEVENLABS_API_KEY','proxy')
+API=os.environ.get('ELEVEN_URL','https://api.elevenlabs.io'); CLAVE=os.environ.get('ELEVENLABS_API_KEY','')
 VOZ=os.environ.get('ECO_VOZ','7TOiNISMahmVww93K9Xo'); NOMBRE=os.environ.get('ECO_VOZ_NOMBRE','Eva') # voz pedida
 MODELOS=['eleven_v4','eleven_v3','eleven_multilingual_v2']; ESTAB=float(os.environ.get('ECO_ESTABILIDAD','.4'))
 class Fallo(Exception): pass
 def llama(met,ruta,cuerpo=None,forma=None,binario=False):
     with tempfile.NamedTemporaryFile() as f:
-        c=['curl','-sS','-m','120','-X',met,API+ruta,'-H','xi-api-key: '+CLAVE,'-o',f.name,'-w','%{http_code}']
+        c=['curl','-sS','-m','120','-X',met,API+ruta,*(['-H','xi-api-key: '+CLAVE] if CLAVE else []),'-o',f.name,'-w','%{http_code}']
         if cuerpo is not None: c+=['-H','Content-Type: application/json','--data-binary',json.dumps(cuerpo)]
         for k,v in (forma or {}).items(): c+=['-F',f'{k}=@{v[1:]}'] if v.startswith('@') else ['--form-string',f'{k}={v}']
         r=subprocess.run(c,capture_output=True,text=True); d=open(f.name,'rb').read()
