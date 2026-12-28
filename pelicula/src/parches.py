@@ -1,16 +1,18 @@
 """ECO — parches: trozos pequenos de los personajes calculados en cada fotograma, que se pegan sobre la interpolacion donde esta no puede acertar:
-el parpado mecanico de PIX (se cierra en 8 fotogramas), la mano que cruza muy deprisa ante algo desenfocado, la bota que entra por el borde de la imagen, el guante que frota a un palmo de la camara y algun parpadeo de Noa."""
+el parpado mecanico de PIX (se cierra en 8 fotogramas), la mano que cruza muy deprisa ante algo desenfocado, la bota que entra por el borde de la imagen, el guante que frota a un palmo de la camara,
+el visor dorado mientras gira (su reflejo no se mueve con el cristal: interpolado se ve doble) y algun parpadeo de Noa."""
 import numpy as np, cv2
 import rig as RG, inter as IT
 from actuacion import proj
-TRAMOS={'planos1v':{'S3':[('pieL',4.88,4.965)],'S7':[('manoR',2.26,2.43),('manoR',2.82,3.26),('manoR',3.76,4.10)]},
-        'planos2':{'S3':[('ojos',.53,.79)],'S8':[('guanteR',0,2.64)]}}      # (pieza, desde, hasta) en segundos del plano
+TRAMOS={'planos1v':{'S3':[('pieL',4.88,4.965)],'S7':[('manoR',2.26,2.43),('manoR',2.82,3.26),('manoR',3.76,4.10),('visor',2.635,3.487)]},
+        'planos2':{'S3':[('ojos',.53,.79),('visor',2.08,3.06)],'S8':[('guanteR',0,2.64)]}}      # (pieza, desde, hasta) en segundos del plano
 _a=np.linspace(0,2*np.pi,28,endpoint=False)
 OJO=np.concatenate([[(.104*np.cos(u),.150*np.sqrt(max(1-(.1/.150)**2*np.cos(u)**2-(.086/.139)**2*np.sin(u)**2,.01)),.012+.090*np.sin(u)) for u in _a],[(.066*np.cos(u),.142,.012+.057*np.sin(u)) for u in _a],[(0,.157,.012)]])      # aro y cupula de cristal
 def _dedos(q): return [(f'mano{q}',(0,0,0)),(f'mano{q}',(0,.03,-.05)),(f'mano{q}',(0,-.03,-.05)),(f'pulgar{q}',(0,0,0)),(f'pulgab{q}',(0,0,0)),(f'pulgab{q}',(0,0,-.03))]+[(f'{l}{q}{k}',(0,0,0)) for l in 'def' for k in range(4)]+[(f'f{q}{k}',(0,0,-RG.FAL[k][2])) for k in range(4)]
 def _guante(q): return [(j,np.add(v,d)) for j,v in _dedos(q) for d in np.vstack([np.eye(3),-np.eye(3)])*.0135]+[('codo'+q,(x,y,z)) for x in(-.052,.052) for y in(-.052,.052) for z in(0,-.12,-RG.L2A)]      # la mano, con su grosor, y la manga que la sigue
 def _bota(q): return [('pie'+q,v) for v in((0,-.09,-.08),(-.05,-.06,-.08),(.05,-.06,-.08),(-.05,.17,-.08),(.05,.17,-.08),(0,.20,-.07),(0,.12,.0),(-.05,0,.10),(.05,0,.10),(0,-.08,.10))]+[('rodilla'+q,(0,0,-.22))]
 _OJOS=[('cara',(x,.055 if abs(x)>.05 else .07,z)) for x in(-.060,-.03,.03,.060) for z in(-.008,.052)]
+_VISOR=[('dorado',(x,r*np.cos(a),r*np.sin(a))) for x in np.linspace(-.139,.139,9) for a in np.radians(np.linspace(-38.5,44.5,9)) for r in [.1955*max(1-(abs(x)/.151)**3.1,0)**(1/3.1)]]      # cristal y marco del visor abatible (personajes2.py)
 def zonas(cap,n,t,s,W,H,ojo=True): # -> {nombre: (contorno convexo en px, holgura en px)}. ojo: si se quiere el de PIX en este instante
     O={}; cam=s['cam']; oc=s.get('oculta') or []; pr=lambda X:np.array([proj(cam,W,H,x) for x in X]); esc=lambda z:W/(2*z*np.tan(np.radians(cam['fov'])/2))
     if ojo and 'pix' in s and 'pix' not in oc:
@@ -18,7 +20,7 @@ def zonas(cap,n,t,s,W,H,ojo=True): # -> {nombre: (contorno convexo en px, holgur
         if X[:,2].min()>.15 and np.ptp(X[:,0])>W*.022: O['ojo']=(X[:,:2],.004*esc(X[:,2].mean())+6)
     for z,a,b in TRAMOS.get(cap,{}).get(n,[]):
         if 'noa' in s and 'noa' not in oc and a-1e-6<=t<=b+1e-6:
-            L,m=(_dedos(z[-1]),.024) if z[:4]=='mano' else (_guante(z[-1]),.007) if z[:6]=='guante' else (_bota(z[-1]),.035) if z[:3]=='pie' else (_OJOS,.012)
+            L,m=(_dedos(z[-1]),.024) if z[:4]=='mano' else (_guante(z[-1]),.007) if z[:6]=='guante' else (_bota(z[-1]),.035) if z[:3]=='pie' else (_VISOR,.010) if z=='visor' else (_OJOS,.012)
             X=[]; [X.append(o+R@np.array(v)) for j,v in L for R,o in [RG.mundo(s['noa'],j)]]; X=pr(X)
             if X[:,2].min()>.15: O[z]=(X[:,:2],m*esc(X[:,2].mean())+10)
     O={k:(cv2.convexHull(P.astype(np.float32))[:,0],h) for k,(P,h) in O.items()}
