@@ -76,6 +76,6 @@ def S9(t): # el casco viejo se enciende. Es ella. Abre los ojos.
 def S10(t): return dict(titulo=t)
 FN={n:globals()[n] for n,_ in PLANOS}
 tiempos=lambda n:tiempos_de(FN[n](.01),DUR[n])
-SUBS=[('S1',2.4,5.4,'No hubo dolor. Solo luz.'),('S2',2.9,4.6,'Y después… silencio.'),('S2',4.6,6.7,'Agua hasta donde alcanza la vista.'),('S3',3.4,6.3,'PIX dice que no me quite el casco.'),('S4',1.2,4.4,'Aquí, cada paso despierta algo.'),('S5',1.2,3.3,'La señal ya no viene de un lugar.'),('S5',3.3,5.6,'Suena en todas partes.'),('S6',.8,3.6,'Alguien llegó antes que yo.'),('S7',.8,3.8,'Un traje igual al mío, cubierto de musgo.'),('S8',2.0,3.45,'Con mi nombre.')]
+SUBS=[('S1',2.4,5.4,'No hubo dolor. Solo luz.'),('S2',2.9,4.6,'Y después… silencio.'),('S2',4.6,6.7,'Agua hasta donde alcanza la vista.'),('S3',3.4,6.3,'PIX dice que no me quite el casco.',.672),('S4',1.2,4.4,'Aquí, cada paso despierta algo.'),('S5',1.2,3.3,'La señal ya no viene de un lugar.'),('S5',3.3,5.6,'Suena en todas partes.'),('S6',.8,3.6,'Alguien llegó antes que yo.'),('S7',.8,3.8,'Un traje igual al mío, cubierto de musgo.'),('S8',2.0,3.45,'Con mi nombre.')]
 TITULO=('CAPÍTULO DOS',(.15,.75,1.1))
 SOL=dict(dir=LUNA,col=(.62,.80,1.),E=.55)
