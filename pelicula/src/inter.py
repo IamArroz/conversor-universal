@@ -42,8 +42,17 @@ def cuad(ant,sig,t_1,t1,t): # parabola por (t_1,ant),(0,0),(t1,sig)
     if t_1 is None or t_1>=-1e-6: return sig*(t/t1) if t1 else ant*0
     if t1 is None or t1<=1e-6: return ant*(t/t_1)
     return ant*(t*(t-t1)/(t_1*(t_1-t1)))+sig*(t*(t-t_1)/(t1*(t1-t_1)))
-def sin_motas(O,HW): # quita fragmentos sueltos de pocos pixeles que deja el reproyectado
-    k,E,st,_=cv2.connectedComponentsWithStats((O[...,3]>.22).astype(np.uint8),connectivity=4); m=st[:,4]<max(6,HW[1]*.055); m[0]=False
+def motas(O,V,HW): # trozos sueltos de pocos pixeles de una pose real (la luz de una antena, un cable): (y, x, area) alli donde estaran
+    k,E,st,ce=cv2.connectedComponentsWithStats((O[...,3]>.22).astype(np.uint8),connectivity=4); L=[]
+    for i in np.where(st[:,4]<max(6,HW[1]*.055))[0]:
+        if i==0: continue
+        x,y,w,h,n=st[i]; q=np.s_[y:y+h,x:x+w]; m=E[q]==i; d=V[q][m].mean(0); L.append((ce[i][1]+d[1],ce[i][0]+d[0],n))
+    return L
+def sin_motas(O,HW,reales=()): # quita fragmentos sueltos de pocos pixeles que deja el reproyectado. reales: los que tambien estan sueltos en las poses de partida
+    k,E,st,ce=cv2.connectedComponentsWithStats((O[...,3]>.22).astype(np.uint8),connectivity=4); m=st[:,4]<max(6,HW[1]*.055); m[0]=False
+    if len(reales):
+        R=np.array(reales)
+        for i in np.where(m)[0]: d=np.hypot(R[:,0]-ce[i][1],R[:,1]-ce[i][0]); m[i]=not ((d<2.5+.35*np.sqrt(R[:,2]))&(R[:,2]>st[i,4]*.3)).any()
     if m.any(): q=cv2.dilate(m[E].astype(np.uint8),np.ones((3,3),np.uint8))>0; g=cv2.dilate(((E>0)&~m[E]).astype(np.uint8),np.ones((3,3),np.uint8))>0; O[q&~g]=0
     return O
 def instante(fA,tA,vA,fB,tB,vB,t,cA=(),cB=()): # vA, vB: (instante anterior, siguiente) a los que apuntan los vectores de cada clave
@@ -55,4 +64,4 @@ def instante(fA,tA,vA,fB,tB,vB,t,cA=(),cB=()): # vA, vB: (instante anterior, sig
     def pon(d,k,ch,fill=0):
         o=np.full((h,w,ch) if ch>1 else (h,w),fill,np.float32); c=d['caja']; o[c[0]-y0:c[1]-y0,c[2]-x0:c[3]-x0]=k; return np.ascontiguousarray(o)
     T=tB-tA; m=lambda k,t0,v,x:cuad(k['ant'],k['sig'],None if v[0] is None else v[0]-t0,None if v[1] is None else v[1]-t0,x).astype(np.float32); va,vb,fa,fb=m(a,tA,vA,t-tA),m(b,tB,vB,t-tB),m(a,tA,vA,T),m(b,tB,vB,-T)
-    A,B=pon(a,a['A'],4),pon(b,b['A'],4); VA,VB=pon(a,va,2),pon(b,vb,2); ZA,ZB=pon(a,a['Z'],1,1e9),pon(b,b['Z'],1,1e9); O=np.empty((h,w,4),np.float32); L.interpola(p(A),p(VA),p(ZA),p(B),p(VB),p(ZB),w,h,(t-tA)/T,p(O),p(pon(a,fa,2)),p(pon(b,fb,2))); return sin_motas(O,a['HW']),(y0,y1,x0,x1),a['HW']
+    A,B=pon(a,a['A'],4),pon(b,b['A'],4); VA,VB=pon(a,va,2),pon(b,vb,2); ZA,ZB=pon(a,a['Z'],1,1e9),pon(b,b['Z'],1,1e9); O=np.empty((h,w,4),np.float32); L.interpola(p(A),p(VA),p(ZA),p(B),p(VB),p(ZB),w,h,(t-tA)/T,p(O),p(pon(a,fa,2)),p(pon(b,fb,2))); return sin_motas(O,a['HW'],motas(A,VA,a['HW'])+motas(B,VB,a['HW'])),(y0,y1,x0,x1),a['HW']
