@@ -34,7 +34,7 @@ def relativo(F,T,W=2160,H=3840,R=660): # px (a 4K) que se mueve una pieza respec
 def tiempos(F,d): # -> instantes clave (en fotogramas exactos). s['salto']: px por pose; s['claves']: minimo por segundo; s['densos']: tramos con mas (parpadeos)
     s=F(.01)
     if 'noa' not in s and 'viejo' not in s: return []
-    n=int(round(d*FPS)); K=np.append(np.arange(0,n-1,2),n-1); T=K/FPS; dt=np.diff(T); r=relativo(F,T)/dt; q=np.convolve(np.pad(r,2,'edge'),np.ones(5)/5,'valid'); den=np.maximum(np.maximum(r,q)/s.get('salto',56),s.get('claves',8)); m=(T[1:]+T[:-1])/2
+    n=int(round(d*FPS)); K=np.append(np.arange(0,n-1,2),n-1); T=K/FPS; dt=np.diff(T); r=relativo(F,T)/dt; q=np.convolve(np.pad(r,2,'edge'),np.ones(5)/5,'valid'); den=np.maximum(np.maximum(r,q)/s.get('salto',72),s.get('claves',8)); m=(T[1:]+T[:-1])/2
     for a,b,f in s.get('densos',[]): den[(m>a)&(m<b)]=np.maximum(den[(m>a)&(m<b)],f)
     c=np.concatenate([[0],np.cumsum(np.minimum(den,60)*dt)]); N=int(np.ceil(c[-1])); return [float(k)/FPS for k in sorted({int(round(np.interp(i*c[-1]/N,c,T)*FPS)) for i in range(N+1)})]
 def completa(F,T,salto): # a una lista ya renderizada le intercala poses donde hay demasiado movimiento

@@ -40,7 +40,7 @@ def trabajos():
     for n,d in PLANOS[:-1]:
         if (solo and n not in solo.split(',')) or 'noa' not in FN[n](.01) and 'viejo' not in FN[n](.01): continue
         ya=json.load(open(findice(W,n))) if os.path.exists(findice(W,n)) else {}; ya={k:v for k,v in ya.items() if os.path.exists(fclave(W,n,v[0]))}; vista=ralo>1 or '--en' in sys.argv; T=tiempos(n)
-        if ya and not vista: q=[v[0] for v in ya.values()]; T=completa(FN[n],sorted({*q,*[x for x in T if min(abs(x-y) for y in q)>.07 or x in(T[0],T[-1])]}),FN[n](.01).get('salto',56))      # se aprovecha lo ya hecho
+        if ya and not vista: q=[v[0] for v in ya.values()]; T=completa(FN[n],sorted({*q,*[x for x in T if min(abs(x-y) for y in q)>.07 or x in(T[0],T[-1])]}),FN[n](.01).get('salto',72))      # se aprovecha lo ya hecho
         S=[FN[n](t) for t in T]; s0=FN[n](d*.5); RW,RH=dims(int(W*.5*s0.get('escala',1))//2*2);  oc=s0.get('oculta',[])
         def hp(s): k='noa' if 'noa' in s and 'noa' not in oc else 'viejo'; R_,p=RG.mundo(s[k],'cabeza'); return tuple(p+R_@np.array([0,.02,.148]))
         est=f'{OUT}/hdri/{s0["hd"]}.hdr'
