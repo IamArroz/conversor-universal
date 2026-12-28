@@ -18,9 +18,16 @@ static void lanza(const f*V,const f*Z,const f*A,int W,int H,Campo&C){ // V: desp
   for(int it=0;it<2;it++){ vector<f> z=C.z; for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){ size_t q=(size_t)y*W+x; if(z[q]<1e8f) continue; int n=0; f sx=0,sy=0,sz=0; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ size_t p=q+j*W+i; if(z[p]<1e8f){ n++; sx+=C.dx[p]; sy+=C.dy[p]; sz+=z[p]; } } if(n>=4){ C.dx[q]=sx/n; C.dy[q]=sy/n; C.z[q]=sz/n; } } } }
 // En las fronteras entre superficies, el vector y la profundidad salen promediados ("pixeles voladores").
 // A cada pixel frontera se le asigna el movimiento del vecino limpio de color mas parecido.
+// Tambien es frontera el pixel cuyo movimiento queda a medio camino entre el de dos superficies contiguas, aunque casi no haya salto de profundidad (una pierna que pasa a un palmo de la otra)
+static bool mezclado(const f*V,const f*A,int W,int H,int x,int y){
+  auto cada=[&](int r,auto fn){ for(int j=-r;j<=r;j++)for(int i=-r;i<=r;i++){ int X=x+i,Y=y+j; if(X<0||Y<0||X>=W||Y>=H) continue; size_t q=(size_t)Y*W+X; if(A[4*q+3]>=.5f) fn(V+4*q); } };
+  for(int c=0;c<4;c++){ f lo=1e9f,hi=-1e9f; cada(1,[&](const f*v){ lo=std::min(lo,v[c]); hi=std::max(hi,v[c]); }); f s=hi-lo; if(s<=1.5f) continue; f p=(V[4*((size_t)y*W+x)+c]-lo)/s; if(p<=.12f||p>=.88f) continue;
+    f l=lo,h=hi; cada(4,[&](const f*v){ l=std::min(l,v[c]); h=std::max(h,v[c]); }); if(s<.8f*(h-l)) continue;      // un escalon, no una rotacion
+    int nl=0,nh=0; f u=.2f*(h-l); cada(4,[&](const f*v){ nl+=v[c]<l+u; nh+=v[c]>h-u; }); if(std::min(nl,nh)>=8) return true; }      // y no una pieza fina (antenas, cables)
+  return false; }
 extern "C" void limpia(const f*A,f*V,f*Z,int W,int H){
   size_t N=(size_t)W*H; vector<char> e(N,0); vector<f> V0(V,V+4*N),Z0(Z,Z+N);
-  for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){ size_t k=(size_t)y*W+x; if(A[4*k+3]<.5f) continue; f a=1e9f,b=0; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ size_t q=k+j*W+i; if(A[4*q+3]<.5f) continue; a=std::min(a,Z0[q]); b=std::max(b,Z0[q]); } if(b-a>.03f*a+.008f) e[k]=1; }
+  for(int y=1;y<H-1;y++)for(int x=1;x<W-1;x++){ size_t k=(size_t)y*W+x; if(A[4*k+3]<.5f) continue; f a=1e9f,b=0; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ size_t q=k+j*W+i; if(A[4*q+3]<.5f) continue; a=std::min(a,Z0[q]); b=std::max(b,Z0[q]); } if(b-a>.03f*a+.008f||mezclado(V0.data(),A,W,H,x,y)) e[k]=1; }
   for(int y=0;y<H;y++)for(int x=0;x<W;x++){ size_t k=(size_t)y*W+x; if(!e[k]) continue; f m=1e9f; size_t g=k; for(int j=-4;j<=4;j++)for(int i=-4;i<=4;i++){ int X=x+i,Y=y+j; if(X<0||Y<0||X>=W||Y>=H) continue; size_t q=(size_t)Y*W+X; if(e[q]||A[4*q+3]<.5f) continue; f d=0; for(int c=0;c<3;c++){ f u=sqrtf(A[4*k+c])-sqrtf(A[4*q+c]); d+=u*u; } d+=.0016f*(i*i+j*j); if(d<m){ m=d; g=q; } } if(g!=k){ for(int c=0;c<4;c++) V[4*k+c]=V0[4*g+c]; Z[k]=Z0[g]; } } }
 // Dentro del casco, el cristal deja pixeles sueltos con la profundidad y el movimiento del vidrio: se sustituyen por los de su entorno
 extern "C" void sal(const f*A,f*V,f*Z,int W,int H,f cx,f cy,f R){
@@ -35,7 +42,7 @@ extern "C" void interpola(const f*A,const f*VA,const f*ZA,const f*B,const f*VB,c
       auto ocl=[&](const f*Z,const Campo&c){ int X=(int)lroundf(x-c.dx[q]),Y=(int)lroundf(y-c.dy[q]); if(X<0||Y<0||X>=W||Y>=H) return true; f z=c.z[q],m=1e9f; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ int U=std::min(std::max(X+i,0),W-1),V=std::min(std::max(Y+j,0),H-1); m=std::min(m,fabsf(Z[(size_t)V*W+U]-z)); } return m>.045f*z; };
       bool oa=ocl(ZA,a),ob=ocl(ZB,b); if(oa!=ob){ P[q]=oa?1.f:0.f; continue; }
       // junto al borde de algo mas cercano el color viene mezclado: si la otra clave lo tiene limpio, se usa esa (si no, queda una linea fantasma)
-      auto sucio=[&](const f*Z,const Campo&c){ int X=(int)lroundf(x-c.dx[q]),Y=(int)lroundf(y-c.dy[q]); f z=c.z[q]*.968f-.004f; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ int U=std::min(std::max(X+i,0),W-1),V=std::min(std::max(Y+j,0),H-1); if(Z[(size_t)V*W+U]<z) return true; } return false; };
+      auto sucio=[&](const f*Z,const Campo&c){ int X=(int)lroundf(x-c.dx[q]),Y=(int)lroundf(y-c.dy[q]); f z=c.z[q]*(ca[3]>.9f&&cb[3]>.9f?.988f:.968f)-.004f; for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ int U=std::min(std::max(X+i,0),W-1),V=std::min(std::max(Y+j,0),H-1); if(Z[(size_t)V*W+U]<z) return true; } return false; };
       f d=a.z[q]-b.z[q],m=.03f*std::min(a.z[q],b.z[q])+.01f; P[q]=d>m?1.f:d<-m?0.f:al; if(fabsf(d)<=m&&al>.02f&&al<.98f){ bool sa=sucio(ZA,a),sb=sucio(ZB,b); if(sa!=sb) P[q]=sa?1.f:0.f; } }
     else { // solo visible en una clave: en la otra tenia que estar tapado. Si alli hay vacio, es un pixel espurio
       const f*M=va?B:A,*D=va?FA:FB; const Campo&c=va?a:b; int U=(int)lroundf(x-c.dx[q]),R=(int)lroundf(y-c.dy[q]);
