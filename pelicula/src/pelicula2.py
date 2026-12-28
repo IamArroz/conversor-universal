@@ -262,18 +262,20 @@ def comp(a,b,sal):
         if (k-a)%20==19: print(sal[-9:],k-a+1,'/',b-a,round((time.time()-t0)/(k-a+1),2),'s/f',flush=True)
     ff.stdin.close(); ff.wait(); print('FIN',sal,ff.returncode,flush=True); sys.exit(ff.returncode)
 def retoca(a,b,sal,base):
-    """Rehace en un tramo ya montado solo los fotogramas que llevan parche; los demas se copian del tramo anterior (sin pasar por RGB)"""
+    """Rehace en un tramo ya montado solo los fotogramas que llevan parche, o los de una lista (--lista fichero); los demas se copian del tramo anterior (sin pasar por RGB)"""
+    L=arg('--lista',''); L={int(x) for x in open(L).read().split()} if L else None
     W=arg('--w',2160); H=dims(W)[1]; Y=W*H*3//2; crudo=['-f','rawvideo','-pix_fmt','yuv420p','-s',f'{W}x{H}']; dec=subprocess.Popen(['ffmpeg','-loglevel','error','-threads','1','-i',base,*crudo[:4],'-'],stdout=subprocess.PIPE)
     ff=subprocess.Popen(['ffmpeg','-y','-loglevel','error',*crudo,'-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-r','120','-i','-','-c:v','libx265','-preset',arg('--preset','superfast'),'-crf',str(arg('--crf',14)),'-pix_fmt','yuv420p','-tag:v','hvc1','-x265-params','log-level=error:keyint=120:open-gop=0:pools=1:frame-threads=1:colorprim=bt709:transfer=bt709:colormatrix=bt709','-video_track_timescale','120000',sal],stdin=subprocess.PIPE); t0=time.time(); m=0
     for k in range(a,b):
         q=dec.stdout.read(Y); n,t=en(k); s=FN[n](t)
         if len(q)<Y: print('falta imagen',k,flush=True); sys.exit(2)
-        if any(os.path.exists(fclave(claves(n,W)[2],n,t,'_'+z)) for z in PA.zonas(CAP,n,t,s,*dims(W))): m+=1; q=subprocess.run(['ffmpeg','-loglevel','error','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv',*crudo[:4],'-'],input=fotograma(k,W).tobytes(),stdout=subprocess.PIPE).stdout; assert len(q)==Y
+        if (k in L if L is not None else any(os.path.exists(fclave(claves(n,W)[2],n,t,'_'+z)) for z in PA.zonas(CAP,n,t,s,*dims(W)))): m+=1; q=subprocess.run(['ffmpeg','-loglevel','error','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv',*crudo[:4],'-'],input=fotograma(k,W).tobytes(),stdout=subprocess.PIPE).stdout; assert len(q)==Y
         ff.stdin.write(q)
     ff.stdin.close(); ff.wait(); dec.wait(); print('FIN',sal,ff.returncode,m,'rehechos',round(time.time()-t0),'s',flush=True); sys.exit(ff.returncode)
 def pendientes():
-    """tramos ya montados con algun parche calculado despues"""
-    W=arg('--w',2160); S=set()
+    """tramos ya montados con algun parche calculado despues, o con algun fotograma de la lista (--lista fichero, un numero por linea)"""
+    W=arg('--w',2160); S=set(); L=arg('--lista','')
+    if L: print(*[a for a in sorted({int(x)//120*120 for x in open(L).read().split()}) for g in[f'{OUT}/tramos{W}/{a:04d}.mp4'] if os.path.exists(g+'.ok') and os.path.getmtime(L)>os.path.getmtime(g)],sep='\n'); return
     for f in glob.glob(f'{OUT}/pers{W}/*_*_*.exr'):
         n,i,_=os.path.basename(f).split('_'); a=(int(round(INI[n]*120))+int(i)//100)//120*120; g=f'{OUT}/tramos{W}/{a:04d}.mp4'
         if os.path.exists(g+'.ok') and os.path.getmtime(f)>os.path.getmtime(g): S.add(a)
