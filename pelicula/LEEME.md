@@ -12,18 +12,18 @@ Vertical 9:16 · 2160×3840 · 120 fps · 50 s por capítulo · sonido 48 kHz es
 |---|---|---|
 | Mundos | `src/mundo.ispc`, `src/mundo.py` | trazador de rayos propio, vectorizado con ISPC |
 | Noa | `src/humano.py`, `src/humano_bl.py` | humana sintética de MakeHuman (CC0): piel fotográfica, dispersión bajo la piel, córnea, pelo por hebras, unidades de acción facial |
-| Trajes y PIX | `src/personajes2.py` | modelado y materiales en Blender / Cycles |
+| Trajes y PIX | `src/personajes2.py` | modelado y materiales en Blender / Cycles; tela, guantes y caña de la bota se doblan con las articulaciones |
 | Actuación | `src/actuacion.py`, `src/rig.py` | cinemática inversa, mirada, parpadeo, gestos; marcha con apoyos fijos y curvas de muslo y rodilla humanas en el aire; la pelvis anticipa el desnivel del terreno |
 | Guion técnico | `src/planos1v.py`, `src/planos2.py` | cámaras, luces y acciones, un `def S1…` por plano |
 | 120 fps | `src/ritmo.py`, `src/inter.cpp`, `src/inter.py` | poses clave repartidas según el movimiento (hasta 120 por segundo donde es rápido) + vectores de movimiento + profundidad; se añaden poses hasta que dos vecinas coinciden al reconstruir lo de en medio |
-| Parches | `src/parches.py`, `src/retocar2.sh` | donde interpolar no acierta (el párpado de PIX, una mano que cruza muy deprisa ante el casco, el guante que frota la placa a un palmo de la cámara, el visor dorado mientras gira, cuyo reflejo no se mueve con el cristal) se calcula ese trozo de imagen en cada fotograma y se pega encima; `retocar2.sh` rehace solo esos fotogramas en tramos ya montados |
+| Parches | `src/parches.py`, `src/retocar2.sh` | donde interpolar no acierta (el párpado de PIX, una mano que cruza muy deprisa ante el casco, el guante que frota la placa a un palmo de la cámara, el visor dorado mientras gira, cuyo reflejo no se mueve con el cristal) se calcula ese trozo de imagen en cada fotograma y se pega encima; `retocar2.sh` rehace solo esos fotogramas en tramos ya montados (o los de una lista: `LISTA=fichero`) |
 | Sombras | `src/sombra.py`, `src/sombra.cpp` | la malla posada se proyecta desde el sol y desde el astrolabio en cada fotograma; penumbra según la distancia y oclusión de contacto en arena y agua |
 | Composición | `src/pelicula2.py` | reflejos, polvo, rocas, bloom, grano, rótulos |
 | Revisión | `src/tiembla.py` | compara cada fotograma del vídeo con el que se obtiene moviendo sus vecinos y lista los instantes que no encajan |
 | Sonido | `src/sintesis.py`, `src/sonido1.py`, `src/sonido2.py` | música y efectos programados, sincronizados con pisadas, gestos e impacto; admite una biblioteca de efectos grabados: carpeta `ECO_SONIDOS` con `respira`, `arena_0…`, `agua_0…`, `arrastre_0…`, `meteoro`, `explosion`, `piedra`, `viento`, `visor`, `oceano`, `noa` y `noa2` (wav o mp3); lo que falte se sintetiza |
 | Narración | `GUIONES.md`, `src/voces.py`, `src/narrador.py` | voz de ElevenLabs colocada frase a frase; la música cede sitio al hablar; −14 LUFS |
 
-Los personajes, la cámara y los efectos se calculan a 120 por segundo. El mundo se traza a 60 por segundo y los fotogramas intermedios se reconstruyen con la cámara, la profundidad y el movimiento del agua y del aro. Los personajes se renderizan en poses clave (8–120 por segundo según la acción) a media resolución y se interpolan.
+Los personajes, la cámara y los efectos se calculan a 120 por segundo. El mundo se traza a 60 por segundo y los fotogramas intermedios se reconstruyen con la cámara, la profundidad y el movimiento del agua y del aro; donde se cruzan hilos muy finos (las medusas en primer plano) se calculan también los intermedios (`directo` en el plano). Los personajes se renderizan en poses clave (8–120 por segundo según la acción) a media resolución y se interpolan.
 
 ## Repetirlo
 

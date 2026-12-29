@@ -4,7 +4,7 @@ el visor dorado mientras gira (su reflejo no se mueve con el cristal: interpolad
 import numpy as np, cv2
 import rig as RG, inter as IT
 from actuacion import proj
-TRAMOS={'planos1v':{'S3':[('pieL',4.88,4.965)],'S7':[('manoR',2.26,2.43),('manoR',2.82,3.26),('manoR',3.76,4.10),('visor',2.635,3.487)]},
+TRAMOS={'planos1v':{'S3':[('pieL',4.88,4.965)],'S7':[('manoR',2.26,2.43),('manoR',2.82,3.26),('manoR',3.76,4.10),('visor',2.95,3.487)]},
         'planos2':{'S3':[('ojos',.53,.79),('visor',2.08,3.06)],'S6':[('canaR',.137,.222),('canaL',.752,.848),('canaR',1.385,1.472),('canaL',2.002,2.098),('canaR',2.635,2.722)],'S8':[('guanteR',0,2.64)]}}      # (pieza, desde, hasta) en segundos del plano
 _a=np.linspace(0,2*np.pi,28,endpoint=False)
 OJO=np.concatenate([[(.104*np.cos(u),.150*np.sqrt(max(1-(.1/.150)**2*np.cos(u)**2-(.086/.139)**2*np.sin(u)**2,.01)),.012+.090*np.sin(u)) for u in _a],[(.066*np.cos(u),.142,.012+.057*np.sin(u)) for u in _a],[(0,.157,.012)]])      # aro y cupula de cristal
