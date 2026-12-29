@@ -144,7 +144,7 @@ def noa(vieja=False):
         g.manga((S0[0],S0[1]),[(S0[2]+.075,.030),(S0[2]+.050,.062),(S0[2],.071),(S0[2]-.10,.0605),(E0[2]+.03,.0545),(E0[2]-.03,.0555),(E0[2]-.10,.0540),(W0[2]+.03,.0410),(W0[2]-.012,.0400)],wa,[t,gr],1,1.04,.0088,(E0[2],E0[2]+.035,W0[2]+.045,S0[2]-.03),5+x,170,84,lambda a,z,x=x:(np.cos(a)*-x>.55)|((z<E0[2]+.028)&(z>E0[2]-.028)&(np.sin(a)>.1)))
         H0,K0,F0=g.w['cadera'+s],g.w['rodilla'+s],g.w['pie'+s]
         def wl(z,H0=H0,K0=K0,F0=F0,s=s): p=ss(H0[2]-.02,H0[2]+.085,z); e=1-ss(K0[2]-.06,K0[2]+.06,z); f=1-ss(F0[2]-.02,F0[2]+.05,z); return {'pelvis':p,'cadera'+s:(1-p)*(1-e),'rodilla'+s:e*(1-f),'pie'+s:e*f}
-        g.manga((H0[0],0),[(H0[2]+.075,.050),(H0[2]+.045,.082),(H0[2]-.03,.0915),(H0[2]-.18,.0800),(K0[2]+.05,.0640),(K0[2]-.03,.0630),(K0[2]-.13,.0665),(K0[2]-.27,.0540),(F0[2]+.03,.0520)],wl,[t,gr],1,1.05,.0105,(K0[2],K0[2]+.05,F0[2]+.09,H0[2]-.02),13+x,200,96,lambda a,z,x=x:(np.cos(a)*-x>.62)|((z<K0[2]+.05)&(z>K0[2]-.055)&(np.sin(a)<-.25)),oy=[.0,.0,.0,.002,.004,0,-.008,-.004,0])
+        g.manga((H0[0],0),[(H0[2]+.075,.050),(H0[2]+.045,.082),(H0[2]-.03,.0915),(H0[2]-.18,.0800),(K0[2]+.05,.0640),(K0[2]-.03,.0630),(K0[2]-.13,.0665),(K0[2]-.27,.0540),(F0[2]+.11,.0500),(F0[2]+.03,.0470)],wl,[t,gr],1,1.05,.0105,(K0[2],K0[2]+.05,F0[2]+.09,H0[2]-.02),13+x,200,96,lambda a,z,x=x:(np.cos(a)*-x>.62)|((z<K0[2]+.05)&(z>K0[2]-.055)&(np.sin(a)<-.25)),oy=[.0,.0,.0,.002,.004,0,-.008,-.004,-.001,0])
     # --- cadera: cinturon, bolsas y faldones
     zb=.088; el=lambda a,r=.157,sy=.80,z=zb:(r*1.09*C(a),r*sy*S(a),z)
     g.tira('pelvis',o,[el(2*pi*i/60) for i in range(61)],.046,.007,[(C(2*pi*i/60),S(2*pi*i/60),0) for i in range(61)])
@@ -244,7 +244,8 @@ def noa(vieja=False):
         for zq in(.045,-.050): g.tira(ro,o,[(.0665*C(2*pi*i/40),.0695*S(2*pi*i/40)-.002,zq) for i in range(41)],.018,.0040,[(C(2*pi*i/40),S(2*pi*i/40),0) for i in range(41)])
         P,F=g.rejilla(lambda U,V:(.044*np.sin(R(-66)+R(132)*U),.046+.020*np.cos(R(-66)+R(132)*U)-.012*V,-.115-.165*V),24,24); ob=g.malla(P,F,d,ro); so=ob.modifiers.new('s','SOLIDIFY'); so.thickness=.008; so.offset=1; g.box(ro,o,(0,.0745,-.195),(.030,.006,.090),bev=.003)
         # bota
-        pi_='pie'+s; pt='punta'+s; g.perfil(pi_,o,[(.115,.0620),(.108,.0660),(.060,.0600),(.010,.0560),(-.030,.0540),(-.052,.0500)],sy=1.10,seg=48); g.tor(pi_,na,(0,.0,.098),.0650,.0050,sc=(1,1.10,1)); g.tor(pi_,mt,(0,.0,.055),.0620,.0055,sc=(1,1.10,1))
+        pi_='pie'+s; pt='punta'+s; cn=g.perfil(pi_,o,[(.115,.0620),(.108,.0660),(.060,.0600),(.010,.0560),(-.030,.0540),(-.052,.0500)],sy=1.10,seg=48); zl=-RG.L2P; g.tor('rodilla'+s,na,(0,.0,zl+.098),.0650,.0050,sc=(1,1.10,1)); g.tor('rodilla'+s,mt,(0,.0,zl+.055),.0620,.0055,sc=(1,1.10,1))
+        zc=np.array([q.co[2] for q in cn.data.vertices]); cn.parent=None; cn.data.transform(Matrix.Translation(tuple(g.w[pi_]))); e_=ss(.002,.062,zc); g.piel(cn,{'rodilla'+s:e_,pi_:1-e_})      # la cana se dobla por el tobillo: arriba sigue a la espinilla (si no, el pantalon la atraviesa al andar) y abajo al pie
         P,F=g.rejilla(lambda U,V:(.0500*np.sign(np.cos(U*2*pi))*np.abs(np.cos(U*2*pi))**.7*(1-.10*V),-.045+.172*V+.0*U,-.022+(.034*(1-V)**1.3+.026)*np.sign(np.sin(U*2*pi))*np.abs(np.sin(U*2*pi))**.8-.012*V),44,24,True); g.malla(P,F,o,pi_); g.sph(pi_,o,(0,-.045,-.022),(.050,.034,.044)); g.sph(pt,o,(0,.004,.018),(.0500,.066,.034)); g.sph(pt,d,(0,.018,.021),(.0485,.058,.033)); 
         g.box(pi_,gr,(0,.024,-.071),(.108,.205,.030),bev=.010); g.box(pt,gr,(0,.030,-.016),(.108,.095,.030),bev=.012); 
         for i in range(6): g.box(pi_,o,(0,-.062+i*.034,-.0865),(.106,.017,.012),bev=.003)

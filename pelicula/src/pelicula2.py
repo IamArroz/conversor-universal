@@ -103,9 +103,11 @@ def trabajos_parches():
         par=PA.parpadea(FN[n],claves(n,W)[0]); x=findice(W,n); enteras={round(v[0]*12000) for v in json.load(open(x)).values()} if os.path.exists(x) else set()
         for k in range(int(round(d*120))):
             t=k/120
-            if round(t*12000) in enteras: continue      # ahi ya hay (o habra) una pose completa
+            ent=round(t*12000) in enteras      # ahi ya hay (o habra) una pose completa: solo hacen falta las piezas que ese modelo no tenia (la cana flexible de la bota)
+            if ent and not any(z[:4]=='cana' for z,_,_ in PA.TRAMOS.get(CAP,{}).get(n,[])): continue
             s=FN[n](t); mapa=f'{OUT}/hdri/{n}_{int(round(t*12000)):06d}.hdr'
             for z,(P,h) in PA.zonas(CAP,n,t,s,RW,RH,par(t)).items():
+                if ent and z[:4]!='cana': continue
                 c=PA.recorte(P,h,RW,RH); out=fclave(W,n,t,'_'+z)
                 if c[2]-c[0]<20 or c[3]-c[1]<20: continue
                 if os.path.exists(out): hechos+=1; continue
