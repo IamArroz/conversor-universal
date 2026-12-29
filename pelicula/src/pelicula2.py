@@ -218,7 +218,7 @@ def calcula(fr,W):
 def mundo_en(fr,W):
     """El mundo se calcula a 60 imagenes/s; las intermedias se reconstruyen con la camara y la profundidad (los personajes van aparte, a 120)"""
     n,t=en(fr); s=FN[n](t)
-    if reduce_(s)>1 or s['world'].get('mode',0) not in(0,2) or os.environ.get('ECO_DIRECTO'): return calcula(fr,W)
+    if reduce_(s)>1 or s.get('directo') or s['world'].get('mode',0) not in(0,2) or os.environ.get('ECO_DIRECTO'): return calcula(fr,W)   # directo: hilos translucidos muy cerca, que se mueven distinto que su fondo
     def par(k):
         if k not in _B:
             while len(_B)>1: _B.pop(min(_B))
